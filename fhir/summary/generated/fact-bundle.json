@@ -3,10 +3,10 @@
   "facts": [
     {
       "dose_value": 100,
-      "effective_time": "2035-01-01T12:00:00+09:00",
       "id": "fact-3c7afb41-562d-53e1-9249-03e42448ebbb",
       "kind": "medication",
       "medication": "Synthetic demonstration medicine A",
+      "scheduled_time": "2035-01-01T12:00:00+09:00",
       "source": {
         "resource_id": "synthetic-medication-lunch",
         "resource_type": "MedicationStatement",
@@ -22,8 +22,8 @@
             "value": "not-taken"
           },
           {
-            "fhir_path": "MedicationStatement.effectiveDateTime",
-            "name": "effective_time",
+            "fhir_path": "MedicationStatement.dosage[0].timing.event[0]",
+            "name": "scheduled_time",
             "value": "2035-01-01T12:00:00+09:00"
           },
           {
@@ -111,10 +111,10 @@
     },
     {
       "dose_value": 100,
-      "effective_time": "2035-01-01T07:00:00+09:00",
       "id": "fact-f68d4b8e-9419-531e-b838-7aa3f4ccb6d2",
       "kind": "medication",
       "medication": "Synthetic demonstration medicine A",
+      "scheduled_time": "2035-01-01T07:00:00+09:00",
       "source": {
         "resource_id": "synthetic-medication-morning",
         "resource_type": "MedicationStatement",
@@ -130,8 +130,8 @@
             "value": "completed"
           },
           {
-            "fhir_path": "MedicationStatement.effectiveDateTime",
-            "name": "effective_time",
+            "fhir_path": "MedicationStatement.dosage[0].timing.event[0]",
+            "name": "scheduled_time",
             "value": "2035-01-01T07:00:00+09:00"
           },
           {
@@ -241,7 +241,7 @@
     "unit_mismatches": [],
     "unresolved_references": []
   },
-  "schema_version": "parkinsync-fhir-facts-v1",
+  "schema_version": "parkinsync-fhir-facts-v2",
   "source_bundle_id": "synthetic-transaction-bundle",
   "status": "ready"
 }

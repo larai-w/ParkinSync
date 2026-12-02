@@ -183,6 +183,7 @@ class FhirSummaryTests(unittest.TestCase):
         medication["request"]["url"] = (
             f"MedicationStatement/{medication['resource']['id']}"
         )
+        medication["resource"]["effectiveDateTime"] = "2035-01-01T13:15:00+09:00"
         medication["resource"]["dateAsserted"] = "2035-01-01T13:00:00+09:00"
         mutated["entry"].append(medication)
 
@@ -190,6 +191,33 @@ class FhirSummaryTests(unittest.TestCase):
         self.assertEqual(facts["status"], "insufficient_data")
         self.assertTrue(facts["quality"]["contradictory_statuses"])
         self.assertTrue(facts["quality"]["conflicting_timestamps"])
+
+    def test_scheduled_slot_stays_distinct_from_explicit_effective_and_assertion_times(self):
+        mutated = copy.deepcopy(self.bundle)
+        resource = self.entries_from(mutated, "MedicationStatement")[0]["resource"]
+        resource["status"] = "completed"
+        scheduled = resource["dosage"][0]["timing"]["event"][0]
+        resource["effectiveDateTime"] = "2035-01-01T13:05:00+09:00"
+        resource["dateAsserted"] = "2035-01-01T14:00:00+09:00"
+        facts = build_fact_bundle(mutated)
+        fact = next(f for f in facts["facts"] if f["source"]["resource_id"] == resource["id"])
+        self.assertEqual(facts["status"], "ready")
+        self.assertEqual(fact["scheduled_time"], scheduled)
+        self.assertEqual(facts["quality"]["conflicting_timestamps"], [])
+
+        del resource["dosage"][0]["timing"]
+        explicit = build_fact_bundle(mutated)
+        fact = next(f for f in explicit["facts"] if f["source"]["resource_id"] == resource["id"])
+        self.assertNotIn("scheduled_time", fact)
+        self.assertEqual(fact["effective_time"], resource["effectiveDateTime"])
+
+    def test_missing_medication_clock_does_not_fall_back_to_assertion(self):
+        mutated = copy.deepcopy(self.bundle)
+        resource = self.entries_from(mutated, "MedicationStatement")[0]["resource"]
+        del resource["dosage"][0]["timing"]
+        resource.pop("effectiveDateTime", None)
+        resource["dateAsserted"] = "2035-01-01T16:00:00+09:00"
+        self.assertEqual(build_fact_bundle(mutated)["status"], "insufficient_data")
 
     def test_prompt_injection_text_fails_closed_without_echoing_text(self):
         mutated = copy.deepcopy(self.bundle)

@@ -148,7 +148,7 @@ def _build_medication_statements(
             raise ValueError(f"{field}.dose.value must be a positive number")
         unit = _required_text(dose.get("unit"), f"{field}.dose.unit")
         ucum_code = _required_text(dose.get("ucum_code"), f"{field}.dose.ucum_code")
-        event_time = _timestamp(recorded_date, local_time, timezone)
+        scheduled_time = _timestamp(recorded_date, local_time, timezone)
 
         resources.append(
             MedicationStatement.parse_obj(
@@ -159,12 +159,10 @@ def _build_medication_statements(
                     "status": "completed" if taken else "not-taken",
                     "medicationCodeableConcept": {"text": name},
                     "subject": {"reference": patient_reference},
-                    "effectiveDateTime": event_time,
-                    "dateAsserted": event_time,
                     "dosage": [
                         {
-                            "text": f"{value:g} {unit} at {local_time}",
-                            "timing": {"event": [event_time]},
+                            "text": f"Scheduled dose: {value:g} {unit} at {local_time}",
+                            "timing": {"event": [scheduled_time]},
                             "doseAndRate": [
                                 {
                                     "doseQuantity": {

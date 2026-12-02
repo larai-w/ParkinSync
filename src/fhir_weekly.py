@@ -29,7 +29,7 @@ from fhir_summary import (
 
 
 WEEKLY_SCHEMA_VERSION = "parkinsync-fhir-weekly-v1"
-WEEKLY_FACT_SCHEMA_VERSION = "parkinsync-fhir-weekly-facts-v1"
+WEEKLY_FACT_SCHEMA_VERSION = "parkinsync-fhir-weekly-facts-v2"
 WEEKLY_BUNDLE_ID = "synthetic-weekly-transaction-bundle"
 WEEKLY_BUNDLE_FILE = f"bundle-{WEEKLY_BUNDLE_ID}.json"
 WEEKLY_GENERATOR = "deterministic-weekly-template-v1"
@@ -235,8 +235,8 @@ def _derived_fact(
 
 
 def _event_date(fact: dict[str, Any]) -> str:
-    effective_time = fact.get("effective_time")
-    return effective_time[:10] if isinstance(effective_time, str) else ""
+    slot_time = fact.get("scheduled_time") if fact.get("kind") == "medication" else fact.get("effective_time")
+    return slot_time[:10] if isinstance(slot_time, str) else ""
 
 
 def build_weekly_fact_bundle(

@@ -41,10 +41,12 @@ def _row(fact: dict[str, Any]) -> dict[str, str]:
     else:
         what = fact["medication"]
         amount = f"{fact['dose_value']} {fact['unit']}"
+    time_field = "scheduled_time" if "scheduled_time" in fact else "effective_time"
     return {
         "id": fact["id"],
         "kind": fact["kind"],
-        "time": fact["effective_time"],
+        "time": fact[time_field],
+        "time_role": time_field,
         "what": what,
         "status": fact["status"],
         "amount": amount,
@@ -61,7 +63,7 @@ def _to_json(facts: list[dict[str, Any]]) -> str:
 
 
 def _to_markdown_table(facts: list[dict[str, Any]]) -> str:
-    columns = ("id", "kind", "time", "what", "status", "amount", "source")
+    columns = ("id", "kind", "time", "time_role", "what", "status", "amount", "source")
     lines = [
         "| " + " | ".join(columns) + " |",
         "| " + " | ".join("---" for _ in columns) + " |",
@@ -73,7 +75,7 @@ def _to_markdown_table(facts: list[dict[str, Any]]) -> str:
 
 
 def _instant(text: str) -> datetime:
-    """Parse an effective time as an absolute instant.
+    """Parse a source time as an absolute instant.
 
     Sorting the strings would put ``02:00+00:00`` before ``07:00+09:00`` although
     the second is nine hours earlier. A time without an offset cannot be placed
@@ -81,14 +83,14 @@ def _instant(text: str) -> datetime:
     """
     moment = datetime.fromisoformat(text)
     if moment.tzinfo is None:
-        raise ValueError(f"effective_time has no UTC offset: {text}")
+        raise ValueError(f"source time has no UTC offset: {text}")
     return moment
 
 
 def _to_timeline(facts: list[dict[str, Any]]) -> str:
     rows = sorted((_row(f) for f in facts), key=lambda r: (_instant(r["time"]), r["id"]))
     return "".join(
-        f"- {r['time']} [{r['id']}] {r['kind']}: {r['what']}, "
+        f"- {r['time']} ({r['time_role']}) [{r['id']}] {r['kind']}: {r['what']}, "
         f"{r['status']}, {r['amount']} (source {r['source']})\n"
         for r in rows
     )
