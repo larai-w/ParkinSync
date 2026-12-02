@@ -49,17 +49,45 @@ class WeeklyFhirTests(unittest.TestCase):
             {"Patient": 1, "MedicationStatement": 14, "Observation": 14, "CarePlan": 1},
         )
 
+    def test_scheduled_medication_is_not_an_effective_or_assertion_time(self):
+        resources = [e["resource"] for e in self.bundle["entry"]
+                     if e["resource"]["resourceType"] == "MedicationStatement"]
+        for status in ("not-taken", "completed"):
+            with self.subTest(status=status):
+                matches = [r for r in resources if r["status"] == status]
+                self.assertTrue(matches)
+                for resource in matches:
+                    self.assertNotIn("effectiveDateTime", resource)
+                    self.assertNotIn("dateAsserted", resource)
+                    dose = resource["dosage"][0]
+                    self.assertIn("scheduled", dose["text"].lower())
+                    self.assertEqual(len(dose["timing"]["event"]), 1)
+
+    def test_weekly_medication_fact_dates_come_from_the_dosage_schedule(self):
+        facts = [f for f in self.fact_bundle["facts"] if f["kind"] == "medication"]
+        self.assertEqual(len(facts), 14)
+        for fact in facts:
+            self.assertNotIn("effective_time", fact)
+            timing = next(v for v in fact["source"]["values"] if v["name"] == "scheduled_time")
+            self.assertEqual(timing["fhir_path"], "MedicationStatement.dosage[0].timing.event[0]")
+            self.assertEqual(timing["value"], fact["scheduled_time"])
+
     def test_resource_ids_and_timestamps_cover_all_seven_dates(self):
         events = [
             entry["resource"]
             for entry in self.bundle["entry"]
             if entry["resource"]["resourceType"] in {"MedicationStatement", "Observation"}
         ]
-        dates = {resource["effectiveDateTime"][:10] for resource in events}
+        def reference_date(resource):
+            if resource["resourceType"] == "Observation":
+                return resource["effectiveDateTime"][:10]
+            return resource["dosage"][0]["timing"]["event"][0][:10]
+
+        dates = {reference_date(resource) for resource in events}
 
         self.assertEqual(dates, {f"2035-01-0{day}" for day in range(1, 8)})
         for resource in events:
-            date_key = resource["effectiveDateTime"][:10].replace("-", "")
+            date_key = reference_date(resource).replace("-", "")
             self.assertIn(date_key, resource["id"])
 
     def test_builds_traceable_weekly_aggregate_facts(self):

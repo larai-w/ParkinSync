@@ -17,7 +17,7 @@ NZ Base 3.1.0 defines profiles for two of the four ParkinSync resource types:
 | CarePlan | 1 | Base FHIR R4; NZ Base 3.1.0 defines no CarePlan profile |
 
 The generator adds the applicable canonical URL to each resource's `meta.profile`. The transaction
-request URLs, fullUrls, references, medication status/dose/time, Observation code/value/unit/time,
+request URLs, fullUrls, references, medication status/dose/scheduled time, Observation code/value/unit/time,
 CarePlan content, and synthetic resource IDs remain unchanged. The derivative Bundle receives a new
 synthetic logical ID so the two public artifacts cannot be confused.
 
