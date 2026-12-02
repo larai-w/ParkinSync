@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from hashlib import sha256
 from typing import Any
@@ -19,7 +20,7 @@ from fhir_export import (
 )
 
 
-FACT_BUNDLE_SCHEMA_VERSION = "parkinsync-fhir-facts-v1"
+FACT_BUNDLE_SCHEMA_VERSION = "parkinsync-fhir-facts-v2"
 SUMMARY_SCHEMA_VERSION = "parkinsync-grounded-summary-v1"
 OFFLINE_GENERATOR = "deterministic-template-v1"
 
@@ -297,6 +298,18 @@ def _medication_fact(
     resource_type = "MedicationStatement"
     resource_id = str(resource.get("id", "unknown"))
     dose = _first_dose(resource)
+    # A single dosage event identifies the scheduled slot for this bounded fact.
+    dosage = resource.get("dosage", [])
+    events = []
+    if isinstance(dosage, list) and len(dosage) == 1:
+        events = (dosage[0].get("timing") or {}).get("event") or []
+    time_field = "effective_time"
+    time_path = "MedicationStatement.effectiveDateTime"
+    time_value = resource.get("effectiveDateTime")
+    if len(events) == 1:
+        time_field = "scheduled_time"
+        time_path = "MedicationStatement.dosage[0].timing.event[0]"
+        time_value = events[0]
     required = {
         "medication": _required(
             resource.get("medicationCodeableConcept", {}).get("text"),
@@ -312,13 +325,7 @@ def _medication_fact(
             "MedicationStatement.status",
             quality["missing_values"],
         ),
-        "effective_time": _required(
-            resource.get("effectiveDateTime"),
-            resource_type,
-            resource_id,
-            "MedicationStatement.effectiveDateTime",
-            quality["missing_values"],
-        ),
+        time_field: _required(time_value, resource_type, resource_id, time_path, quality["missing_values"]),
         "dose_value": _required(
             dose.get("value"),
             resource_type,
@@ -351,22 +358,20 @@ def _medication_fact(
     if any(value is None for value in required.values()):
         return None
 
-    timestamp_paths = {
-        "MedicationStatement.dateAsserted": resource.get("dateAsserted"),
-    }
-    dosage = resource.get("dosage", [])
-    if isinstance(dosage, list) and dosage:
-        events = dosage[0].get("timing", {}).get("event", [])
-        if isinstance(events, list) and events:
-            timestamp_paths["MedicationStatement.dosage[0].timing.event[0]"] = events[0]
-    for path, timestamp in timestamp_paths.items():
-        if timestamp and timestamp != required["effective_time"]:
-            quality["conflicting_timestamps"].append(
-                {
-                    **_issue(resource_type, resource_id, path),
-                    "expected_path": "MedicationStatement.effectiveDateTime",
-                }
-            )
+    # A completed statement may be asserted later. Compare only independently
+    # supplied full instants; partial FHIR dates cannot establish their order.
+    effective, asserted = resource.get("effectiveDateTime"), resource.get("dateAsserted")
+    if required["status"] == "completed" and all(
+        isinstance(value, str) and "T" in value for value in (effective, asserted)
+    ):
+        effective_at, asserted_at = (
+            datetime.fromisoformat(value.replace("Z", "+00:00")) for value in (effective, asserted)
+        )
+        if effective_at.tzinfo and asserted_at.tzinfo and asserted_at < effective_at:
+            quality["conflicting_timestamps"].append({
+                **_issue(resource_type, resource_id, "MedicationStatement.dateAsserted"),
+                "expected_path": "MedicationStatement.effectiveDateTime",
+            })
 
     if required["unit_system"] != UCUM_SYSTEM:
         quality["unit_mismatches"].append(
@@ -386,7 +391,7 @@ def _medication_fact(
         "kind": "medication",
         "medication": required["medication"],
         "status": required["status"],
-        "effective_time": required["effective_time"],
+        time_field: required[time_field],
         "dose_value": required["dose_value"],
         "unit": required["unit"],
         "subject_reference": required["subject_reference"],
@@ -400,11 +405,7 @@ def _medication_fact(
                     "MedicationStatement.medicationCodeableConcept.text",
                 ),
                 _source_value("status", required["status"], "MedicationStatement.status"),
-                _source_value(
-                    "effective_time",
-                    required["effective_time"],
-                    "MedicationStatement.effectiveDateTime",
-                ),
+                _source_value(time_field, required[time_field], time_path),
                 _source_value(
                     "dose_value",
                     required["dose_value"],
@@ -437,7 +438,7 @@ def build_fact_bundle(bundle_payload: dict[str, Any]) -> dict[str, Any]:
     quality["coverage"] = {}
     identities: set[str] = set()
     event_keys: dict[tuple[Any, ...], str] = {}
-    medication_statuses: dict[tuple[str, str], dict[str, list[str]]] = {}
+    medication_statuses: dict[tuple[str, str, str, str], dict[str, list[str]]] = {}
     facts: list[dict[str, Any]] = []
     eligible_resource_count = 0
     required_value_count = 0
@@ -514,13 +515,9 @@ def build_fact_bundle(bundle_payload: dict[str, Any]) -> dict[str, Any]:
             required_value_count += 7
             fact = _medication_fact(resource, quality)
             if fact:
-                event_key = (
-                    "MedicationStatement",
-                    fact["medication"],
-                    fact["effective_time"],
-                    fact["subject_reference"],
-                )
-                status_key = (fact["medication"], fact["effective_time"])
+                time_field = "scheduled_time" if "scheduled_time" in fact else "effective_time"
+                status_key = (fact["subject_reference"], fact["medication"], time_field, fact[time_field])
+                event_key = ("MedicationStatement", *status_key)
                 statuses = medication_statuses.setdefault(status_key, {})
                 statuses.setdefault(fact["status"], []).append(identity)
         if not fact:
@@ -537,12 +534,12 @@ def build_fact_bundle(bundle_payload: dict[str, Any]) -> dict[str, Any]:
             event_keys[event_key] = identity
         facts.append(fact)
 
-    for (medication, effective_time), statuses in medication_statuses.items():
+    for (_, medication, time_field, timestamp), statuses in medication_statuses.items():
         if len(statuses) > 1:
             quality["contradictory_statuses"].append(
                 {
                     "medication_key": sha256(medication.encode("utf-8")).hexdigest()[:12],
-                    "effective_time": effective_time,
+                    time_field: timestamp,
                     "resources": sorted(
                         resource for group in statuses.values() for resource in group
                     ),

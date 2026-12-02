@@ -20,6 +20,16 @@ or a medication effect.
 The year 2035 is a conspicuous publication-safety marker. It is not a forecast or real care period.
 The generator refuses to infer a missing adherence value or Observation value.
 
+Each medication statement identifies a scheduled slot and its reported taken/not-taken status.
+The source supplies the slot's date and local time. The exporter labels the schedule in
+`dosage.text` and `dosage.timing.event`. Neither status supplies an ingestion time or the time
+the status was reported. Both `effectiveDateTime` and `dateAsserted` are omitted. The same
+mapping applies to the one-day fixture and to the JP and NZ derivatives. A missing schedule
+time fails input validation. Earlier generated examples copied the schedule into both other
+time fields and cannot establish either timestamp.
+[FHIR R4 Dosage.timing](https://hl7.org/fhir/R4/dosage-definitions.html#Dosage.timing) and
+[MedicationStatement time fields](https://hl7.org/fhir/R4/medicationstatement-definitions.html).
+
 ## Generated evidence
 
 `scripts/generate_weekly_fhir.py` produces four deterministic files under `generated/`:

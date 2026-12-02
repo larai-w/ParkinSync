@@ -34,6 +34,10 @@ Only server-managed `meta.versionId`, `meta.lastUpdated`, and `meta.source` may 
 dose, Observation code/value/unit/time, CarePlan content, IDs, and all other submitted fields must
 remain equal.
 
+A round-trip result describes the synthetic Bundle in the workflow's tested revision. After a mapping
+change, the new revision requires its own server read-back. Older runs with the previous medication
+time fields do not verify the corrected Bundle.
+
 The sanitized JSON result is retained as a GitHub Actions artifact for 30 days. It contains counts,
 server software metadata, and pass/fail checks, but no FHIR resource content.
 
