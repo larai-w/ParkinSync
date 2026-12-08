@@ -8,6 +8,12 @@ import ParkinSync_OCR_Handler as handler
 
 
 class WeatherLogBoundaryTests(unittest.TestCase):
+    def setUp(self):
+        # Synthetic coordinates for tests only; the handler has no built-in location.
+        env = patch.dict("os.environ", {"WEATHER_LAT": "0.0", "WEATHER_LON": "0.0"})
+        env.start()
+        self.addCleanup(env.stop)
+
     def assert_safe_failure(self, error, target='requests.get'):
         output = io.StringIO()
         with contextlib.redirect_stdout(output), patch(target, side_effect=error) as call:
