@@ -6,7 +6,46 @@ from unittest.mock import patch, MagicMock
 import ParkinSync_OCR_Handler as handler
 
 
+# Synthetic coordinates for tests only (not a real location of anyone).
+_SYNTHETIC_WEATHER_ENV = {"WEATHER_LAT": "0.0", "WEATHER_LON": "0.0"}
+
+
 class TestHistoricalWeather(unittest.TestCase):
+
+    def setUp(self):
+        env = patch.dict("os.environ", _SYNTHETIC_WEATHER_ENV)
+        env.start()
+        self.addCleanup(env.stop)
+
+    def test_no_default_location_skips_weather_without_api_call(self):
+        """With no WEATHER_LAT/WEATHER_LON there is no built-in location: skip, never call."""
+        with patch.dict("os.environ", {}, clear=False):
+            import os
+            os.environ.pop("WEATHER_LAT", None)
+            os.environ.pop("WEATHER_LON", None)
+            with patch('requests.get') as mocked_get:
+                summary, raw = handler.get_historical_weather("2026-04-20", "fake_key")
+                self.assertEqual(summary, "Weather N/A")
+                self.assertIsNone(raw)
+                mocked_get.assert_not_called()
+
+    def test_configured_location_is_used_in_url(self):
+        with patch('requests.get') as mocked_get:
+            mocked_get.return_value.raise_for_status.return_value = None
+            mocked_get.return_value.json.return_value = {
+                'days': [{'temp': 1.0, 'tempmin': 0.0, 'tempmax': 2.0, 'conditions': 'Clear'}]
+            }
+            handler.get_historical_weather("2026-04-20", "fake_key")
+            self.assertIn("/0.0,0.0/2026-04-20", mocked_get.call_args[0][0])
+
+    def test_source_has_no_built_in_coordinates(self):
+        """WEATHER_LAT / WEATHER_LON must be read without a fallback value."""
+        import inspect
+        import re
+        src = inspect.getsource(handler)
+        for name in ("WEATHER_LAT", "WEATHER_LON"):
+            for call in re.findall(r'environ\.get\(\s*["\']%s["\']\s*,\s*([^)]*)\)' % name, src):
+                self.assertEqual(call.strip(), '""', f"{name} must not have a default location")
 
     def test_returns_summary_and_raw_on_success(self):
         """get_historical_weather returns a (summary, raw_data) tuple."""
