@@ -1,0 +1,32 @@
+{
+  "envelope_version": "parkinsync-event-v1",
+  "classification": "synthetic",
+  "event": {
+    "event_type": "symptom",
+    "event_id": "evt-sym-20350101-001",
+    "occurred_at": "2035-01-01T14:30:00+09:00",
+    "recorded_at": "2035-01-01T14:35:00+09:00",
+    "payload": {
+      "symptom_code": "tremor",
+      "severity": 2,
+      "severity_scale": "0-4",
+      "duration_minutes": 15,
+      "context_note": "synthetic note for testing",
+      "laterality": null
+    }
+  },
+  "consent": {
+    "status": "granted",
+    "granted_at": "2035-01-01T00:00:00+09:00",
+    "scope": [
+      "research-export",
+      "local-analysis"
+    ],
+    "withdrawal_mechanism": "app-settings"
+  },
+  "export_metadata": {
+    "exported_at": "2035-01-02T00:00:00+09:00",
+    "export_batch_id": "batch-20350102-001",
+    "timezone": "+09:00"
+  }
+}

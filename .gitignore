@@ -12,6 +12,13 @@ __pycache__/
 # Reviewed deterministic FHIR demo inputs and outputs are synthetic public artifacts.
 !fhir/*.json
 !fhir/generated/*.json
+# Only these six reviewed event-layer test files are public.
+!/fhir/event-layer/event-schema.json
+!/fhir/event-layer/fixtures/caregiver-note-event.json
+!/fhir/event-layer/fixtures/medication-event.json
+!/fhir/event-layer/fixtures/mixed-batch.json
+!/fhir/event-layer/fixtures/symptom-event.json
+!/fhir/event-layer/fixtures/wellbeing-event.json
 # Reviewed deterministic grounded-summary evidence is synthetic and public.
 !fhir/summary/*.json
 !fhir/summary/generated/*.json

@@ -1,0 +1,32 @@
+{
+  "envelope_version": "parkinsync-event-v1",
+  "classification": "synthetic",
+  "event": {
+    "event_type": "caregiver_note",
+    "event_id": "evt-cg-20350101-001",
+    "occurred_at": "2035-01-01T18:00:00+09:00",
+    "recorded_at": "2035-01-01T18:05:00+09:00",
+    "payload": {
+      "note_type": "observation",
+      "content": "Synthetic caregiver observation for testing",
+      "caregiver_role": "family",
+      "related_event_ids": [
+        "evt-sym-20350101-001"
+      ]
+    }
+  },
+  "consent": {
+    "status": "granted",
+    "granted_at": "2035-01-01T00:00:00+09:00",
+    "scope": [
+      "research-export",
+      "local-analysis"
+    ],
+    "withdrawal_mechanism": "app-settings"
+  },
+  "export_metadata": {
+    "exported_at": "2035-01-02T00:00:00+09:00",
+    "export_batch_id": "batch-20350102-001",
+    "timezone": "+09:00"
+  }
+}

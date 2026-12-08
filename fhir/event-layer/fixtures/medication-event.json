@@ -1,0 +1,34 @@
+{
+  "envelope_version": "parkinsync-event-v1",
+  "classification": "synthetic",
+  "event": {
+    "event_type": "medication",
+    "event_id": "evt-med-20350101-001",
+    "occurred_at": "2035-01-01T07:05:00+09:00",
+    "recorded_at": "2035-01-01T07:06:00+09:00",
+    "payload": {
+      "medication_name": "Synthetic demonstration medicine A",
+      "dose_value": 100,
+      "dose_unit": "mg",
+      "ucum_code": "mg",
+      "scheduled_slot": "morning",
+      "scheduled_time": "07:00",
+      "taken": true,
+      "reason_if_missed": null
+    }
+  },
+  "consent": {
+    "status": "granted",
+    "granted_at": "2035-01-01T00:00:00+09:00",
+    "scope": [
+      "research-export",
+      "local-analysis"
+    ],
+    "withdrawal_mechanism": "app-settings"
+  },
+  "export_metadata": {
+    "exported_at": "2035-01-02T00:00:00+09:00",
+    "export_batch_id": "batch-20350102-001",
+    "timezone": "+09:00"
+  }
+}

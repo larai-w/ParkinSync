@@ -1,0 +1,314 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://parkinsync.example/fhir/event-layer/event-schema.json",
+  "title": "ParkinSync Synthetic FHIR Event Envelope",
+  "description": "Schema for synthetic-only care events exported to FHIR R4 resources. No real patient data. Research assetization use only.",
+  "type": "object",
+  "required": ["envelope_version", "classification", "event", "consent"],
+  "properties": {
+    "envelope_version": {
+      "type": "string",
+      "const": "parkinsync-event-v1",
+      "description": "Envelope schema version identifier"
+    },
+    "classification": {
+      "type": "string",
+      "const": "synthetic",
+      "description": "Must always be synthetic. Real patient data is prohibited."
+    },
+    "event": {
+      "$ref": "#/$defs/event"
+    },
+    "consent": {
+      "$ref": "#/$defs/consent"
+    },
+    "export_metadata": {
+      "$ref": "#/$defs/exportMetadata"
+    }
+  },
+  "$defs": {
+    "event": {
+      "type": "object",
+      "required": ["event_type", "event_id", "occurred_at", "recorded_at", "payload"],
+      "properties": {
+        "event_type": {
+          "type": "string",
+          "enum": ["medication", "symptom", "wellbeing", "caregiver_note"],
+          "description": "Discriminator for payload schema"
+        },
+        "event_id": {
+          "type": "string",
+          "pattern": "^evt-[a-z]+-[0-9]{8}-[0-9]{3}$",
+          "description": "Unique event identifier, e.g. evt-med-20350101-001"
+        },
+        "occurred_at": {
+          "$ref": "#/$defs/isoDateTime",
+          "description": "When the event occurred (ISO 8601 with timezone)"
+        },
+        "recorded_at": {
+          "$ref": "#/$defs/isoDateTime",
+          "description": "When the event was recorded in the app"
+        },
+        "payload": {
+          "type": "object",
+          "description": "Event-type-specific payload"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "event_type": { "const": "medication" } }
+          },
+          "then": {
+            "properties": {
+              "payload": { "$ref": "#/$defs/medicationPayload" }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "event_type": { "const": "symptom" } }
+          },
+          "then": {
+            "properties": {
+              "payload": { "$ref": "#/$defs/symptomPayload" }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "event_type": { "const": "wellbeing" } }
+          },
+          "then": {
+            "properties": {
+              "payload": { "$ref": "#/$defs/wellbeingPayload" }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "event_type": { "const": "caregiver_note" } }
+          },
+          "then": {
+            "properties": {
+              "payload": { "$ref": "#/$defs/caregiverNotePayload" }
+            }
+          }
+        }
+      ]
+    },
+    "medicationPayload": {
+      "type": "object",
+      "required": ["medication_name", "dose_value", "dose_unit", "ucum_code", "scheduled_slot", "scheduled_time", "taken"],
+      "properties": {
+        "medication_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Synthetic medication display name"
+        },
+        "dose_value": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Numeric dose value"
+        },
+        "dose_unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20,
+          "description": "Human-readable dose unit"
+        },
+        "ucum_code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20,
+          "description": "UCUM unit code"
+        },
+        "scheduled_slot": {
+          "type": "string",
+          "enum": ["morning", "lunch", "evening", "bedtime", "prn"],
+          "description": "Medication schedule slot"
+        },
+        "scheduled_time": {
+          "type": "string",
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+          "description": "Scheduled time in HH:MM format"
+        },
+        "taken": {
+          "type": "boolean",
+          "description": "Whether the medication was taken"
+        },
+        "reason_if_missed": {
+          "type": ["string", "null"],
+          "maxLength": 500,
+          "description": "Optional reason if dose was missed"
+        }
+      },
+      "additionalProperties": false
+    },
+    "symptomPayload": {
+      "type": "object",
+      "required": ["symptom_code", "severity", "severity_scale"],
+      "properties": {
+        "symptom_code": {
+          "type": "string",
+          "enum": ["tremor", "rigidity", "bradykinesia", "dyskinesia", "sleep_disturbance", "fatigue", "other"],
+          "description": "Synthetic symptom vocabulary code"
+        },
+        "severity": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4,
+          "description": "Subjective severity on 0-4 scale"
+        },
+        "severity_scale": {
+          "type": "string",
+          "const": "0-4",
+          "description": "Severity scale identifier"
+        },
+        "duration_minutes": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "description": "Optional duration in minutes"
+        },
+        "context_note": {
+          "type": ["string", "null"],
+          "maxLength": 1000,
+          "description": "Optional free-text context. Required when symptom_code is other."
+        },
+        "laterality": {
+          "type": ["string", "null"],
+          "enum": ["left", "right", "bilateral", null],
+          "description": "Optional laterality"
+        }
+      },
+      "additionalProperties": false,
+      "if": {
+        "properties": { "symptom_code": { "const": "other" } }
+      },
+      "then": {
+        "required": ["context_note"],
+        "properties": {
+          "context_note": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "wellbeingPayload": {
+      "type": "object",
+      "required": ["score", "scale", "dimension"],
+      "properties": {
+        "score": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5,
+          "description": "Wellbeing score on 1-5 scale"
+        },
+        "scale": {
+          "type": "string",
+          "const": "1-5",
+          "description": "Scale identifier"
+        },
+        "dimension": {
+          "type": "string",
+          "enum": ["overall", "physical", "emotional", "social"],
+          "description": "Wellbeing dimension"
+        },
+        "note": {
+          "type": ["string", "null"],
+          "maxLength": 1000,
+          "description": "Optional free-text note"
+        }
+      },
+      "additionalProperties": false
+    },
+    "caregiverNotePayload": {
+      "type": "object",
+      "required": ["note_type", "content", "caregiver_role"],
+      "properties": {
+        "note_type": {
+          "type": "string",
+          "enum": ["observation", "concern", "routine", "communication"],
+          "description": "Caregiver note category"
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 5000,
+          "description": "Note content (synthetic)"
+        },
+        "caregiver_role": {
+          "type": "string",
+          "enum": ["family", "professional", "volunteer", "self"],
+          "description": "Caregiver role category"
+        },
+        "related_event_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^evt-[a-z]+-[0-9]{8}-[0-9]{3}$"
+          },
+          "uniqueItems": true,
+          "description": "Optional references to related events"
+        }
+      },
+      "additionalProperties": false
+    },
+    "consent": {
+      "type": "object",
+      "required": ["status", "granted_at", "scope"],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["granted", "pending", "withdrawn"],
+          "description": "Consent status. withdrawn blocks export."
+        },
+        "granted_at": {
+          "$ref": "#/$defs/isoDateTime",
+          "description": "When consent was granted"
+        },
+        "scope": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["research-export", "local-analysis", "care-team-share"]
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Consented use scopes"
+        },
+        "withdrawal_mechanism": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "How consent can be withdrawn"
+        }
+      },
+      "additionalProperties": false
+    },
+    "exportMetadata": {
+      "type": "object",
+      "required": ["exported_at", "export_batch_id", "timezone"],
+      "properties": {
+        "exported_at": {
+          "$ref": "#/$defs/isoDateTime",
+          "description": "Export timestamp"
+        },
+        "export_batch_id": {
+          "type": "string",
+          "pattern": "^batch-[0-9]{8}-[0-9]{3}$",
+          "description": "Export batch identifier"
+        },
+        "timezone": {
+          "type": "string",
+          "pattern": "^[+-][0-9]{2}:[0-9]{2}$",
+          "description": "IANA-style offset timezone"
+        }
+      },
+      "additionalProperties": false
+    },
+    "isoDateTime": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([+-][0-9]{2}:[0-9]{2}|Z)$",
+      "description": "ISO 8601 datetime with timezone offset"
+    }
+  }
+}
