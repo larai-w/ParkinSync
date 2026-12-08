@@ -9,11 +9,11 @@ from google.oauth2 import service_account
 from googleapiclient.discovery import build
 
 # Configuration for AWS and localized weather enrichment.
-# Overridable via Lambda environment variables; defaults keep local/dev behavior.
+# Overridable via Lambda environment variables.
 SECRET_ID = os.environ.get("SECRET_ID", "ParkinSync/Production/GoogleCredentials")
 REGION_NAME = os.environ.get("SECRETS_REGION", "us-east-1")
-LAT = os.environ.get("WEATHER_LAT", "35.38")
-LON = os.environ.get("WEATHER_LON", "134.67")
+# Weather location has no default: a public default would publish a location.
+# When WEATHER_LAT / WEATHER_LON are unset, weather enrichment is skipped.
 
 JST = datetime.timezone(datetime.timedelta(hours=9))
 
@@ -135,9 +135,15 @@ def get_historical_weather(date_str, api_key, fallback_month=None):
         if not formatted_date:
             return "Weather N/A", None
 
+        lat = os.environ.get("WEATHER_LAT", "").strip()
+        lon = os.environ.get("WEATHER_LON", "").strip()
+        if not lat or not lon:
+            print("[WEATHER SKIPPED] WEATHER_LAT/WEATHER_LON not set; continuing without weather enrichment.")
+            return "Weather N/A", None
+
         url = (
             f"https://weather.visualcrossing.com/VisualCrossingWebServices/rest/services/timeline/"
-            f"{LAT},{LON}/{formatted_date}?key={api_key}&unitGroup=metric&include=days"
+            f"{lat},{lon}/{formatted_date}?key={api_key}&unitGroup=metric&include=days"
         )
         res = requests.get(url, timeout=10)
         res.raise_for_status()
