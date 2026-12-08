@@ -5,6 +5,8 @@ import sys
 import unittest
 from pathlib import Path
 
+from fhir_jpcore import build_jpcore_bundle
+from fhir_nzbase import build_nzbase_bundle
 from fhir_summary import validate_summary_candidate
 from fhir_weekly import (
     WEEKLY_BUNDLE_FILE,
@@ -62,6 +64,43 @@ class WeeklyFhirTests(unittest.TestCase):
                     dose = resource["dosage"][0]
                     self.assertIn("scheduled", dose["text"].lower())
                     self.assertEqual(len(dose["timing"]["event"]), 1)
+
+    def test_weekly_medication_slots_match_input_in_base_nz_and_jp_bundles(self):
+        expected_by_id = {}
+        for day in self.fixture["days"]:
+            date = day["date"]
+            for schedule in self.fixture["medication_schedule"]:
+                slot = schedule["slot"]
+                resource_id = f"synthetic-{date.replace('-', '')}-medication-{slot}"
+                timestamp = f"{date}T{schedule['scheduled_time']}:00{self.fixture['timezone']}"
+                status = "completed" if day["taken"][slot] else "not-taken"
+                expected_by_id[resource_id] = (timestamp, status)
+        self.assertEqual(len(expected_by_id), 14)
+
+        bundles = {
+            "base": self.bundle,
+            "NZ": build_nzbase_bundle(self.bundle),
+            "JP": build_jpcore_bundle(self.bundle),
+        }
+        for label, bundle in bundles.items():
+            with self.subTest(bundle=label):
+                medications = [
+                    entry["resource"]
+                    for entry in bundle["entry"]
+                    if entry["resource"]["resourceType"] == "MedicationStatement"
+                ]
+                self.assertCountEqual(
+                    [med["id"] for med in medications], expected_by_id.keys()
+                )
+                for med in medications:
+                    with self.subTest(resource_id=med["id"]):
+                        timestamp, status = expected_by_id[med["id"]]
+                        self.assertEqual(med["status"], status)
+                        self.assertEqual(len(med["dosage"]), 1)
+                        self.assertEqual(med["dosage"][0]["timing"]["event"], [timestamp])
+                        self.assertNotIn("effectiveDateTime", med)
+                        self.assertNotIn("effectivePeriod", med)
+                        self.assertNotIn("dateAsserted", med)
 
     def test_weekly_medication_fact_dates_come_from_the_dosage_schedule(self):
         facts = [f for f in self.fact_bundle["facts"] if f["kind"] == "medication"]
