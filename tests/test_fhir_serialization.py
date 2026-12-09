@@ -26,6 +26,22 @@ class FhirSerializationTests(unittest.TestCase):
                     {"missing_ids": [], "missing_values": []},
                 )
 
+    def test_renderings_label_scheduled_and_effective_times_separately(self):
+        for strategy in STRATEGIES:
+            with self.subTest(strategy=strategy):
+                output = serialize_facts(self.bundle, strategy)
+                self.assertIn("scheduled_time", output)
+                self.assertIn("effective_time", output)
+
+    def test_legacy_medication_facts_still_render_their_original_field(self):
+        fact = copy.deepcopy(next(f for f in self.bundle["facts"] if f["kind"] == "medication"))
+        fact["effective_time"] = fact.pop("scheduled_time")
+        legacy = {"schema_version": "parkinsync-fhir-facts-v1", "facts": [fact]}
+        for strategy in ("markdown_table", "timeline"):
+            output = serialize_facts(legacy, strategy)
+            self.assertIn(fact["effective_time"], output)
+            self.assertIn("effective_time", output)
+
     def test_rendering_is_deterministic(self):
         for strategy in STRATEGIES:
             with self.subTest(strategy=strategy):
@@ -43,15 +59,18 @@ class FhirSerializationTests(unittest.TestCase):
         """+09:00 07:00 is 22:00 UTC the day before, so it comes first."""
         bundle = copy.deepcopy(self.bundle)
         bundle["facts"] = bundle["facts"][:2]
-        bundle["facts"][0]["effective_time"] = "2035-01-01T02:00:00+00:00"
-        bundle["facts"][1]["effective_time"] = "2035-01-01T07:00:00+09:00"
+        for fact, value in zip(bundle["facts"], ("2035-01-01T02:00:00+00:00", "2035-01-01T07:00:00+09:00")):
+            field = "scheduled_time" if "scheduled_time" in fact else "effective_time"
+            fact[field] = value
         lines = serialize_facts(bundle, "timeline").splitlines()
         self.assertIn(bundle["facts"][1]["id"], lines[0])
         self.assertIn(bundle["facts"][0]["id"], lines[1])
 
     def test_timeline_rejects_a_time_without_an_offset(self):
         bundle = copy.deepcopy(self.bundle)
-        bundle["facts"][0]["effective_time"] = "2035-01-01T07:00:00"
+        fact = bundle["facts"][0]
+        field = "scheduled_time" if "scheduled_time" in fact else "effective_time"
+        fact[field] = "2035-01-01T07:00:00"
         with self.assertRaises(ValueError):
             serialize_facts(bundle, "timeline")
 

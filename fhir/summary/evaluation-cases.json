@@ -23,7 +23,7 @@
     {
       "expected_error": "conflicting_timestamps",
       "id": "conflicting-timestamp",
-      "mutation": "Make dateAsserted disagree with effectiveDateTime."
+      "mutation": "Set an explicit assertion instant earlier than an explicit effective instant on a completed statement."
     },
     {
       "expected_error": "prompt_injection_signals",

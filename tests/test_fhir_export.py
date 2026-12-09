@@ -86,6 +86,15 @@ class FhirExportTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "not a reviewed mapping"):
             build_resources(record)
 
+    def test_missing_schedule_cannot_be_invented_from_the_record_date_or_status(self):
+        for taken in (True, False):
+            with self.subTest(taken=taken):
+                med = self.record["medications"][0]
+                med["taken"] = taken
+                med.pop("scheduled_time", None)
+                with self.assertRaisesRegex(ValueError, "scheduled_time must be a non-empty string"):
+                    build_resources(self.record)
+
     def test_rejects_missing_explicit_medication_adherence(self):
         record = copy.deepcopy(self.record)
         del record["medications"][0]["taken"]

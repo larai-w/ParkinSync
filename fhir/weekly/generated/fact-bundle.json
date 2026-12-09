@@ -8,10 +8,10 @@
   "facts": [
     {
       "dose_value": 100,
-      "effective_time": "2035-01-04T07:00:00+09:00",
       "id": "fact-03e20172-7823-5503-9980-ceb701535e17",
       "kind": "medication",
       "medication": "Synthetic demonstration medicine A",
+      "scheduled_time": "2035-01-04T07:00:00+09:00",
       "source": {
         "resource_id": "synthetic-20350104-medication-morning",
         "resource_type": "MedicationStatement",
@@ -27,8 +27,8 @@
             "value": "completed"
           },
           {
-            "fhir_path": "MedicationStatement.effectiveDateTime",
-            "name": "effective_time",
+            "fhir_path": "MedicationStatement.dosage[0].timing.event[0]",
+            "name": "scheduled_time",
             "value": "2035-01-04T07:00:00+09:00"
           },
           {
@@ -59,10 +59,10 @@
     },
     {
       "dose_value": 100,
-      "effective_time": "2035-01-01T12:00:00+09:00",
       "id": "fact-0826cee0-0baf-5f27-a8fa-55ed184e60ea",
       "kind": "medication",
       "medication": "Synthetic demonstration medicine A",
+      "scheduled_time": "2035-01-01T12:00:00+09:00",
       "source": {
         "resource_id": "synthetic-20350101-medication-lunch",
         "resource_type": "MedicationStatement",
@@ -78,8 +78,8 @@
             "value": "not-taken"
           },
           {
-            "fhir_path": "MedicationStatement.effectiveDateTime",
-            "name": "effective_time",
+            "fhir_path": "MedicationStatement.dosage[0].timing.event[0]",
+            "name": "scheduled_time",
             "value": "2035-01-01T12:00:00+09:00"
           },
           {
@@ -212,10 +212,10 @@
     },
     {
       "dose_value": 100,
-      "effective_time": "2035-01-06T12:00:00+09:00",
       "id": "fact-134ad4cd-39f7-506b-8083-6a49a6e2112a",
       "kind": "medication",
       "medication": "Synthetic demonstration medicine A",
+      "scheduled_time": "2035-01-06T12:00:00+09:00",
       "source": {
         "resource_id": "synthetic-20350106-medication-lunch",
         "resource_type": "MedicationStatement",
@@ -231,8 +231,8 @@
             "value": "completed"
           },
           {
-            "fhir_path": "MedicationStatement.effectiveDateTime",
-            "name": "effective_time",
+            "fhir_path": "MedicationStatement.dosage[0].timing.event[0]",
+            "name": "scheduled_time",
             "value": "2035-01-06T12:00:00+09:00"
           },
           {
@@ -377,10 +377,10 @@
     },
     {
       "dose_value": 100,
-      "effective_time": "2035-01-06T07:00:00+09:00",
       "id": "fact-3030e711-68f8-56ff-adb0-ef0274c51e49",
       "kind": "medication",
       "medication": "Synthetic demonstration medicine A",
+      "scheduled_time": "2035-01-06T07:00:00+09:00",
       "source": {
         "resource_id": "synthetic-20350106-medication-morning",
         "resource_type": "MedicationStatement",
@@ -396,8 +396,8 @@
             "value": "completed"
           },
           {
-            "fhir_path": "MedicationStatement.effectiveDateTime",
-            "name": "effective_time",
+            "fhir_path": "MedicationStatement.dosage[0].timing.event[0]",
+            "name": "scheduled_time",
             "value": "2035-01-06T07:00:00+09:00"
           },
           {
@@ -485,10 +485,10 @@
     },
     {
       "dose_value": 100,
-      "effective_time": "2035-01-03T07:00:00+09:00",
       "id": "fact-48de52e4-5b5e-56d0-b629-9e9fb9d27f06",
       "kind": "medication",
       "medication": "Synthetic demonstration medicine A",
+      "scheduled_time": "2035-01-03T07:00:00+09:00",
       "source": {
         "resource_id": "synthetic-20350103-medication-morning",
         "resource_type": "MedicationStatement",
@@ -504,8 +504,8 @@
             "value": "completed"
           },
           {
-            "fhir_path": "MedicationStatement.effectiveDateTime",
-            "name": "effective_time",
+            "fhir_path": "MedicationStatement.dosage[0].timing.event[0]",
+            "name": "scheduled_time",
             "value": "2035-01-03T07:00:00+09:00"
           },
           {
@@ -536,10 +536,10 @@
     },
     {
       "dose_value": 100,
-      "effective_time": "2035-01-05T12:00:00+09:00",
       "id": "fact-55ecb74b-3b04-54c1-ba78-a63f8b803213",
       "kind": "medication",
       "medication": "Synthetic demonstration medicine A",
+      "scheduled_time": "2035-01-05T12:00:00+09:00",
       "source": {
         "resource_id": "synthetic-20350105-medication-lunch",
         "resource_type": "MedicationStatement",
@@ -555,8 +555,8 @@
             "value": "completed"
           },
           {
-            "fhir_path": "MedicationStatement.effectiveDateTime",
-            "name": "effective_time",
+            "fhir_path": "MedicationStatement.dosage[0].timing.event[0]",
+            "name": "scheduled_time",
             "value": "2035-01-05T12:00:00+09:00"
           },
           {
@@ -644,10 +644,10 @@
     },
     {
       "dose_value": 100,
-      "effective_time": "2035-01-05T07:00:00+09:00",
       "id": "fact-61227b0a-d3c9-529a-9e72-807d3e1a213f",
       "kind": "medication",
       "medication": "Synthetic demonstration medicine A",
+      "scheduled_time": "2035-01-05T07:00:00+09:00",
       "source": {
         "resource_id": "synthetic-20350105-medication-morning",
         "resource_type": "MedicationStatement",
@@ -663,8 +663,8 @@
             "value": "completed"
           },
           {
-            "fhir_path": "MedicationStatement.effectiveDateTime",
-            "name": "effective_time",
+            "fhir_path": "MedicationStatement.dosage[0].timing.event[0]",
+            "name": "scheduled_time",
             "value": "2035-01-05T07:00:00+09:00"
           },
           {
@@ -695,10 +695,10 @@
     },
     {
       "dose_value": 100,
-      "effective_time": "2035-01-03T12:00:00+09:00",
       "id": "fact-62ca9249-388e-51ab-a7e0-3683a579a145",
       "kind": "medication",
       "medication": "Synthetic demonstration medicine A",
+      "scheduled_time": "2035-01-03T12:00:00+09:00",
       "source": {
         "resource_id": "synthetic-20350103-medication-lunch",
         "resource_type": "MedicationStatement",
@@ -714,8 +714,8 @@
             "value": "completed"
           },
           {
-            "fhir_path": "MedicationStatement.effectiveDateTime",
-            "name": "effective_time",
+            "fhir_path": "MedicationStatement.dosage[0].timing.event[0]",
+            "name": "scheduled_time",
             "value": "2035-01-03T12:00:00+09:00"
           },
           {
@@ -1019,10 +1019,10 @@
     },
     {
       "dose_value": 100,
-      "effective_time": "2035-01-02T12:00:00+09:00",
       "id": "fact-89357985-ab30-5351-a616-463b1e350a68",
       "kind": "medication",
       "medication": "Synthetic demonstration medicine A",
+      "scheduled_time": "2035-01-02T12:00:00+09:00",
       "source": {
         "resource_id": "synthetic-20350102-medication-lunch",
         "resource_type": "MedicationStatement",
@@ -1038,8 +1038,8 @@
             "value": "completed"
           },
           {
-            "fhir_path": "MedicationStatement.effectiveDateTime",
-            "name": "effective_time",
+            "fhir_path": "MedicationStatement.dosage[0].timing.event[0]",
+            "name": "scheduled_time",
             "value": "2035-01-02T12:00:00+09:00"
           },
           {
@@ -1224,10 +1224,10 @@
     },
     {
       "dose_value": 100,
-      "effective_time": "2035-01-04T12:00:00+09:00",
       "id": "fact-a0d82526-c62d-57c5-aaed-3761e745e532",
       "kind": "medication",
       "medication": "Synthetic demonstration medicine A",
+      "scheduled_time": "2035-01-04T12:00:00+09:00",
       "source": {
         "resource_id": "synthetic-20350104-medication-lunch",
         "resource_type": "MedicationStatement",
@@ -1243,8 +1243,8 @@
             "value": "not-taken"
           },
           {
-            "fhir_path": "MedicationStatement.effectiveDateTime",
-            "name": "effective_time",
+            "fhir_path": "MedicationStatement.dosage[0].timing.event[0]",
+            "name": "scheduled_time",
             "value": "2035-01-04T12:00:00+09:00"
           },
           {
@@ -1275,10 +1275,10 @@
     },
     {
       "dose_value": 100,
-      "effective_time": "2035-01-01T07:00:00+09:00",
       "id": "fact-a8573ead-5752-5355-8cf8-2d12465dee12",
       "kind": "medication",
       "medication": "Synthetic demonstration medicine A",
+      "scheduled_time": "2035-01-01T07:00:00+09:00",
       "source": {
         "resource_id": "synthetic-20350101-medication-morning",
         "resource_type": "MedicationStatement",
@@ -1294,8 +1294,8 @@
             "value": "completed"
           },
           {
-            "fhir_path": "MedicationStatement.effectiveDateTime",
-            "name": "effective_time",
+            "fhir_path": "MedicationStatement.dosage[0].timing.event[0]",
+            "name": "scheduled_time",
             "value": "2035-01-01T07:00:00+09:00"
           },
           {
@@ -1326,10 +1326,10 @@
     },
     {
       "dose_value": 100,
-      "effective_time": "2035-01-07T07:00:00+09:00",
       "id": "fact-b6207987-8c32-5c15-9df7-3377010c2f4a",
       "kind": "medication",
       "medication": "Synthetic demonstration medicine A",
+      "scheduled_time": "2035-01-07T07:00:00+09:00",
       "source": {
         "resource_id": "synthetic-20350107-medication-morning",
         "resource_type": "MedicationStatement",
@@ -1345,8 +1345,8 @@
             "value": "completed"
           },
           {
-            "fhir_path": "MedicationStatement.effectiveDateTime",
-            "name": "effective_time",
+            "fhir_path": "MedicationStatement.dosage[0].timing.event[0]",
+            "name": "scheduled_time",
             "value": "2035-01-07T07:00:00+09:00"
           },
           {
@@ -1377,10 +1377,10 @@
     },
     {
       "dose_value": 100,
-      "effective_time": "2035-01-02T07:00:00+09:00",
       "id": "fact-cc69fb30-95da-5c2e-99e3-0bf2225a673c",
       "kind": "medication",
       "medication": "Synthetic demonstration medicine A",
+      "scheduled_time": "2035-01-02T07:00:00+09:00",
       "source": {
         "resource_id": "synthetic-20350102-medication-morning",
         "resource_type": "MedicationStatement",
@@ -1396,8 +1396,8 @@
             "value": "completed"
           },
           {
-            "fhir_path": "MedicationStatement.effectiveDateTime",
-            "name": "effective_time",
+            "fhir_path": "MedicationStatement.dosage[0].timing.event[0]",
+            "name": "scheduled_time",
             "value": "2035-01-02T07:00:00+09:00"
           },
           {
@@ -1599,10 +1599,10 @@
     },
     {
       "dose_value": 100,
-      "effective_time": "2035-01-07T12:00:00+09:00",
       "id": "fact-f7ea87ce-7c8f-5f23-ad69-6a816cac781a",
       "kind": "medication",
       "medication": "Synthetic demonstration medicine A",
+      "scheduled_time": "2035-01-07T12:00:00+09:00",
       "source": {
         "resource_id": "synthetic-20350107-medication-lunch",
         "resource_type": "MedicationStatement",
@@ -1618,8 +1618,8 @@
             "value": "completed"
           },
           {
-            "fhir_path": "MedicationStatement.effectiveDateTime",
-            "name": "effective_time",
+            "fhir_path": "MedicationStatement.dosage[0].timing.event[0]",
+            "name": "scheduled_time",
             "value": "2035-01-07T12:00:00+09:00"
           },
           {
@@ -1687,7 +1687,7 @@
     "Observation": 14,
     "derived_aggregate": 3
   },
-  "schema_version": "parkinsync-fhir-weekly-facts-v1",
+  "schema_version": "parkinsync-fhir-weekly-facts-v2",
   "source_bundle_id": "synthetic-weekly-transaction-bundle",
   "status": "ready"
 }

@@ -35,7 +35,6 @@
         "url": "MedicationStatement/synthetic-medication-morning"
       },
       "resource": {
-        "dateAsserted": "2035-01-01T07:00:00+09:00",
         "dosage": [
           {
             "doseAndRate": [
@@ -48,7 +47,7 @@
                 }
               }
             ],
-            "text": "100 mg at 07:00",
+            "text": "Scheduled dose: 100 mg at 07:00",
             "timing": {
               "event": [
                 "2035-01-01T07:00:00+09:00"
@@ -56,7 +55,6 @@
             }
           }
         ],
-        "effectiveDateTime": "2035-01-01T07:00:00+09:00",
         "id": "synthetic-medication-morning",
         "medicationCodeableConcept": {
           "text": "Synthetic demonstration medicine A"
@@ -84,7 +82,6 @@
         "url": "MedicationStatement/synthetic-medication-lunch"
       },
       "resource": {
-        "dateAsserted": "2035-01-01T12:00:00+09:00",
         "dosage": [
           {
             "doseAndRate": [
@@ -97,7 +94,7 @@
                 }
               }
             ],
-            "text": "100 mg at 12:00",
+            "text": "Scheduled dose: 100 mg at 12:00",
             "timing": {
               "event": [
                 "2035-01-01T12:00:00+09:00"
@@ -105,7 +102,6 @@
             }
           }
         ],
-        "effectiveDateTime": "2035-01-01T12:00:00+09:00",
         "id": "synthetic-medication-lunch",
         "medicationCodeableConcept": {
           "text": "Synthetic demonstration medicine A"

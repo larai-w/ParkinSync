@@ -21,6 +21,16 @@ stable ID, source resource type and ID, and the exact FHIR path for every retain
 bundle preserves recorded values; it does not normalize, interpolate, diagnose, explain causes, or
 repair missing data.
 
+The one-day and weekly fact formats are v2. Earlier v1 examples put the scheduled slot in
+`effective_time`. Rebuild those examples from their source before interpreting medication times.
+The text renderers still accept a v1 fact and display its recorded field name.
+
+A v2 medication fact uses `scheduled_time` from a single dated dosage event to identify the scheduled
+slot. Its source path is `MedicationStatement.dosage[0].timing.event[0]`. When no single slot exists,
+the one-day extractor can use a separately supplied `effectiveDateTime` under `effective_time`.
+Weekly slot completeness requires a schedule date. An assertion date alone cannot identify the slot.
+Later reporting and a difference between the schedule and the effective time are allowed.
+
 ## Deterministic data-quality checks
 
 `src/fhir_summary.py` calculates the following before any text generation:
@@ -29,8 +39,8 @@ repair missing data.
 - duplicate resource identities and duplicate semantic events;
 - unexpected UCUM systems or reviewed Observation units;
 - unresolved subject references;
-- contradictory MedicationStatement statuses at the same medication and time;
-- disagreement between medication effective, asserted, and dosage-event timestamps;
+- contradictory MedicationStatement statuses for the same subject, medication, time role and timestamp;
+- an assertion that precedes a separately supplied full effective instant for a completed medication statement;
 - FHIR model failures, unreviewed statuses, and missing synthetic classification; and
 - instruction-like text in fields that could otherwise be copied into a model prompt.
 
