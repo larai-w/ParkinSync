@@ -44,9 +44,18 @@ suite shows both directions.
 ## What this card does not change
 
 - The exporter, the generated Bundles, their digests, and the national-profile derivatives are
-  unchanged. Changing what the exporter writes is a design decision (for example: omit
-  `effectiveDateTime` without an observed time, use `effectivePeriod` for the scheduled window, or
-  add `taken_at` / `recorded_at` to the source schema). That decision is left open on purpose.
+  unchanged by this card.
+- A fix is proposed separately in [#136](https://github.com/larai-w/ParkinSync/pull/136): keep the
+  scheduled instant in `dosage.timing.event` and omit `effective[x]` and `dateAsserted` when the
+  input has no observed time. Run against the single-day Bundle regenerated on that branch, this
+  check reports **0 findings and 0 notes**:
+
+  ```bash
+  python scripts/check_fhir_time_semantics.py --bundle <#136>/fhir/generated/bundle-synthetic-transaction-bundle.json
+  ```
+
+  The card and the fix are independent: the card documents the gap and gives a reviewer a way to
+  see it close.
 - The check is not wired into CI as a gate. `--strict` exits 1 when findings exist, for use once a
   fix is chosen.
 - The weekly, NZ Base and JP Core Bundles use the same mapping but are not checked by this card.
