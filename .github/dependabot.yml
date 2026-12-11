@@ -20,6 +20,18 @@ updates:
         versions: [">=6.5.0"]
       - dependency-name: "pydantic"
         update-types: ["version-update:semver-major"]
+      # botocore requires python-dateutil<3.0.0, so a dateutil major bump can
+      # never install (PR #129 failed with ResolutionImpossible).
+      - dependency-name: "python-dateutil"
+        update-types: ["version-update:semver-major"]
+    groups:
+      # boto3 pins an exact botocore and a narrow s3transfer range. Bumped in
+      # separate PRs they cannot resolve (PRs #128, #131, #132), so move together.
+      aws-sdk:
+        patterns:
+          - "boto3"
+          - "botocore"
+          - "s3transfer"
 
   # Keeps the SHA-pinned GitHub Actions current (SHA and version comment together).
   - package-ecosystem: "github-actions"
