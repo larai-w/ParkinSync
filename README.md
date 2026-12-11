@@ -10,7 +10,7 @@ Caregiver observations written on structured paper forms are extracted by AWS Te
 
 - **Home Assistant** — **Merged** PR: [Accessible names for analytics consent switches](https://github.com/home-assistant/frontend/pull/54083)
 - **Microduck** — **Merged** PR: [Fresh camera snapshots through robotctl and console HTTP](https://github.com/pollen-robotics/microduck/pull/241)
-- **stack-chan** — **In review** PR: [Deterministic sample sync for gallery output](https://github.com/stack-chan/stack-chan/pull/702)
+- **stack-chan** — **In review** PR: [READMEs for the smoke-test and calibration mods](https://github.com/stack-chan/stack-chan/pull/904)
 
 [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md) · [Changelog](CHANGELOG.md)
 
