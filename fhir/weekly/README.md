@@ -74,3 +74,5 @@ FHIR_VALIDATOR_JAR=/path/to/validator_cli.jar scripts/validate_fhir_r4.sh
 This is base FHIR R4 software evidence and one pinned-server integration check, not arbitrary-server,
 terminology-server, NZ Base, NZ Patient Summary, clinical, medical-device, security, performance,
 or regulatory conformance.
+
+Open the [offline evidence preview](evidence-preview.html) locally to follow the body-temperature statement to its seven contributing synthetic observations.
