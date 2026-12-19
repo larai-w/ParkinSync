@@ -1,0 +1,89 @@
+name: FHIR server round trip (Podman, experiment)
+
+# Experiment: run the same pinned HAPI FHIR R4 round trip as
+# fhir-roundtrip.yml, but with rootless Podman instead of Docker.
+# Podman is the default container engine on RHEL/OpenShift, where
+# many healthcare deployments run. Any difference from the Docker job
+# (image name resolution, port publishing, startup) is recorded as
+# evidence in the uploaded artifact.
+
+on:
+  push:
+    branches: [experiment/podman-hapi-roundtrip]
+    paths:
+      - ".github/workflows/fhir-roundtrip-podman.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fhir-roundtrip-podman-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hapi-roundtrip-podman:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Same pinned image as the Docker job (short name, as Docker accepts it).
+      HAPI_IMAGE: hapiproject/hapi:v8.10.0-2@sha256:c5e53fb34bf39958c336837795f504673103f212e179ced14c8f7b96b585a182
+      REPORT_PATH: /tmp/parkinsync-fhir-roundtrip-podman-report.json
+      EVIDENCE_DIR: /tmp/podman-evidence
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Record Podman environment
+        run: |
+          mkdir -p "$EVIDENCE_DIR"
+          podman version | tee "$EVIDENCE_DIR/podman-version.txt"
+          podman info --format 'rootless={{.Host.Security.Rootless}} network={{.Host.NetworkBackend}}' \
+            | tee "$EVIDENCE_DIR/podman-info.txt" || true
+
+      - name: Try the Docker-style short image name (evidence only)
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          podman pull "$HAPI_IMAGE" 2>&1 | tee "$EVIDENCE_DIR/short-name-pull.log"
+
+      - name: Pull with fully qualified name
+        run: |
+          podman pull "docker.io/$HAPI_IMAGE" 2>&1 | tee "$EVIDENCE_DIR/qualified-pull.log"
+
+      - name: Start pinned ephemeral HAPI FHIR R4 server (rootless Podman)
+        run: |
+          podman run --detach --name parkinsync-hapi \
+            --publish 127.0.0.1:8080:8080 \
+            "docker.io/$HAPI_IMAGE"
+
+      - name: Verify transaction and semantic read-back
+        run: |
+          python scripts/verify_fhir_roundtrip.py \
+            --base-url http://127.0.0.1:8080/fhir \
+            --report "$REPORT_PATH" \
+            --wait-seconds 300
+          python -m json.tool "$REPORT_PATH"
+          cp "$REPORT_PATH" "$EVIDENCE_DIR/"
+
+      - name: Save HAPI logs
+        if: always()
+        run: podman logs --tail 300 parkinsync-hapi > "$EVIDENCE_DIR/hapi-tail.log" 2>&1 || true
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fhir-roundtrip-podman-evidence
+          path: ${{ env.EVIDENCE_DIR }}
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Destroy ephemeral server
+        if: always()
+        run: podman rm --force parkinsync-hapi || true
