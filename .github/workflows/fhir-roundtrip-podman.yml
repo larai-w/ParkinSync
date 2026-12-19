@@ -87,3 +87,82 @@ jobs:
       - name: Destroy ephemeral server
         if: always()
         run: podman rm --force parkinsync-hapi || true
+
+  short-name-on-red-hat-defaults:
+    # Experiment 2: the same image reference under Red Hat family defaults.
+    # (a) Fedora's own container config, via the official Podman image
+    #     (quay.io/podman/stable is Fedora-based), run without a TTY as CI does.
+    # (b) RHEL's documented default search list and short-name mode, applied
+    #     as a user registries.conf on the runner, then the full round trip.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      HAPI_IMAGE: hapiproject/hapi:v8.10.0-2@sha256:c5e53fb34bf39958c336837795f504673103f212e179ced14c8f7b96b585a182
+      REPORT_PATH: /tmp/parkinsync-fhir-roundtrip-podman-rhel-defaults-report.json
+      EVIDENCE_DIR: /tmp/podman-evidence-rh
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: (a) Fedora defaults - short name pull without a TTY (evidence only)
+        continue-on-error: true
+        run: |
+          mkdir -p "$EVIDENCE_DIR"
+          set -o pipefail
+          podman run --rm --privileged quay.io/podman/stable:v5 \
+            sh -c 'cat /etc/os-release | head -2; grep -E "^(unqualified-search-registries|short-name-mode)" /etc/containers/registries.conf; podman --version; podman pull "$0"' "$HAPI_IMAGE" \
+            2>&1 | tee "$EVIDENCE_DIR/a-fedora-short-name.log"
+
+      - name: (a) Fedora defaults - fully qualified pull (evidence only)
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          podman run --rm --privileged quay.io/podman/stable:v5 \
+            podman pull "docker.io/$HAPI_IMAGE" 2>&1 | tail -5 | tee "$EVIDENCE_DIR/a-fedora-qualified.log"
+
+      - name: (b) Apply RHEL default search list and short-name mode
+        run: |
+          mkdir -p ~/.config/containers
+          printf '%s\n' \
+            'unqualified-search-registries = ["registry.access.redhat.com", "registry.redhat.io", "docker.io"]' \
+            'short-name-mode = "enforcing"' > ~/.config/containers/registries.conf
+          cp ~/.config/containers/registries.conf "$EVIDENCE_DIR/b-registries.conf"
+
+      - name: (b) Short name pull under RHEL-like defaults (evidence only)
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          podman pull "$HAPI_IMAGE" < /dev/null 2>&1 | tee "$EVIDENCE_DIR/b-short-name.log"
+
+      - name: (b) Fully qualified pull and run
+        run: |
+          podman pull "docker.io/$HAPI_IMAGE" 2>&1 | tail -3
+          podman run --detach --name parkinsync-hapi-rh \
+            --publish 127.0.0.1:8080:8080 \
+            "docker.io/$HAPI_IMAGE"
+
+      - name: (b) Verify transaction and semantic read-back
+        run: |
+          python scripts/verify_fhir_roundtrip.py \
+            --base-url http://127.0.0.1:8080/fhir \
+            --report "$REPORT_PATH" \
+            --wait-seconds 300
+          cp "$REPORT_PATH" "$EVIDENCE_DIR/"
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fhir-roundtrip-podman-rh-defaults-evidence
+          path: ${{ env.EVIDENCE_DIR }}
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Destroy ephemeral server
+        if: always()
+        run: podman rm --force parkinsync-hapi-rh || true
