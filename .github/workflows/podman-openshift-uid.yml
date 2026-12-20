@@ -1,0 +1,73 @@
+name: Podman experiment 9 (OpenShift-style arbitrary UID)
+
+# OpenShift's restricted SCC runs containers as a random high UID with GID 0
+# and drops all capabilities. Reproduce that with Podman and check whether
+# the published HAPI image starts, serves FHIR, and can write its H2 files.
+
+on:
+  push:
+    branches: [experiment/podman-hapi-roundtrip]
+    paths:
+      - ".github/workflows/podman-openshift-uid.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  HAPI: docker.io/hapiproject/hapi:v8.10.0-2@sha256:c5e53fb34bf39958c336837795f504673103f212e179ced14c8f7b96b585a182
+  EVIDENCE_DIR: /tmp/evidence-uid
+
+jobs:
+  arbitrary-uid:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        mode:
+          - default
+          - openshift-uid
+          - openshift-uid-file-db
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Image facts
+        run: |
+          mkdir -p "$EVIDENCE_DIR"
+          podman pull -q "$HAPI" >/dev/null
+          podman image inspect "$HAPI" --format 'User={{.Config.User}} WorkingDir={{.Config.WorkingDir}} Entrypoint={{json .Config.Entrypoint}}' | tee "$EVIDENCE_DIR/image.txt"
+
+      - name: Run (${{ matrix.mode }})
+        run: |
+          case "${{ matrix.mode }}" in
+            default) EXTRA="" ;;
+            openshift-uid) EXTRA="--user 1000680000:0 --cap-drop=ALL --security-opt no-new-privileges" ;;
+            openshift-uid-file-db) EXTRA="--user 1000680000:0 --cap-drop=ALL --security-opt no-new-privileges -e spring.datasource.url=jdbc:h2:file:/app/data/h2/hapi -v hapi-data:/app/data" ;;
+          esac
+          echo "$EXTRA" > "$EVIDENCE_DIR/flags.txt"
+          podman run -d --name hapi -p 127.0.0.1:8080:8080 $EXTRA "$HAPI"
+          sleep 5
+          podman top hapi user group 2>&1 | tee "$EVIDENCE_DIR/top.txt" || true
+
+      - name: Verify FHIR round trip
+        run: |
+          python scripts/verify_fhir_roundtrip.py --base-url http://127.0.0.1:8080/fhir \
+            --report "$EVIDENCE_DIR/roundtrip.json" --wait-seconds 400
+
+      - name: Collect logs
+        if: always()
+        run: |
+          podman ps -a --format '{{.Names}} {{.Status}}' > "$EVIDENCE_DIR/ps.txt" 2>&1 || true
+          podman logs hapi 2>&1 | grep -i -E "permission denied|accessdenied|read-only|cannot (create|write)|AccessDeniedException|Started Application|JDBC URL" | head -20 > "$EVIDENCE_DIR/log-highlights.txt" || true
+          podman logs --tail 80 hapi > "$EVIDENCE_DIR/hapi-tail.log" 2>&1 || true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: evidence-uid-${{ matrix.mode }}
+          path: ${{ env.EVIDENCE_DIR }}
+          retention-days: 30
