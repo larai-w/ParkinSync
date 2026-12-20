@@ -1,0 +1,74 @@
+name: Experiment 16 (Health NZ FHIR-to-OpenAPI converter on published IGs)
+
+# An NZ team implementing a Health NZ FHIR API would run the published
+# converter (bundled release v1.2.4-6) on the IG package, then feed the
+# OpenAPI document to their gateway or code generator. Run it the way the
+# README shows on the published Health NZ IG packages, then lint each output
+# with two independent OpenAPI validators. Nothing is published or sent.
+
+on:
+  push:
+    branches: [experiment/podman-hapi-roundtrip]
+    paths:
+      - ".github/workflows/tewhatuora-openapi-converter.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        ig: [shared-care, sdhr, nzps, screening]
+    env:
+      EVIDENCE_DIR: /tmp/evidence-oas
+    steps:
+      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f # v6.1.0
+        with:
+          node-version: "22"
+
+      - name: Download the bundled converter release
+        run: |
+          mkdir -p "$EVIDENCE_DIR" /tmp/conv
+          gh release download v1.2.4-6 --repo tewhatuora/fhir-openapi-converter --pattern cli.js --dir /tmp/conv
+          sha256sum /tmp/conv/cli.js | tee "$EVIDENCE_DIR/converter-sha256.txt"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Convert ${{ matrix.ig }}
+        run: |
+          set +e
+          cd /tmp/conv
+          node cli.js --remoteUrl "https://fhir-ig.digital.health.nz/${{ matrix.ig }}/package.tgz" --outputFolder /tmp/out > "$EVIDENCE_DIR/convert.log" 2>&1
+          echo "converter exit=$?" | tee "$EVIDENCE_DIR/result.txt"
+          ls -la /tmp/out >> "$EVIDENCE_DIR/result.txt" 2>&1
+          tail -40 "$EVIDENCE_DIR/convert.log"
+
+      - name: Lint the generated OpenAPI
+        run: |
+          set +e
+          for f in /tmp/out/*.json /tmp/out/*.yaml /tmp/out/*.yml; do
+            [ -f "$f" ] || continue
+            b=$(basename "$f")
+            cp "$f" "$EVIDENCE_DIR/$b"
+            echo "== $b" >> "$EVIDENCE_DIR/result.txt"
+            python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print('openapi', d.get('openapi'), 'paths', len(d.get('paths',{})))" "$f" >> "$EVIDENCE_DIR/result.txt" 2>&1
+            npx --yes @apidevtools/swagger-cli@4.0.4 validate "$f" > "$EVIDENCE_DIR/swagger-cli-$b.txt" 2>&1
+            echo "swagger-cli exit=$?" >> "$EVIDENCE_DIR/result.txt"
+            npx --yes @redocly/cli@1.34.5 lint --format=summary "$f" > "$EVIDENCE_DIR/redocly-$b.txt" 2>&1
+            echo "redocly exit=$?" >> "$EVIDENCE_DIR/result.txt"
+            tail -5 "$EVIDENCE_DIR/swagger-cli-$b.txt" >> "$EVIDENCE_DIR/result.txt"
+            tail -25 "$EVIDENCE_DIR/redocly-$b.txt" >> "$EVIDENCE_DIR/result.txt"
+          done
+          cat "$EVIDENCE_DIR/result.txt"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: evidence-oas-${{ matrix.ig }}
+          path: ${{ env.EVIDENCE_DIR }}
+          retention-days: 30
