@@ -1,0 +1,113 @@
+name: Podman experiments 12-13 (kube play probes, H2 file persistence)
+
+# 12: podman kube play is the Podman path to OpenShift/Kubernetes YAML.
+#     Check the shipped HealthCheck as an exec liveness probe and the actuator
+#     readiness group as an httpGet readiness probe.
+# 13: Experiment 9 left one thing open: with an OpenShift-style UID, does the
+#     H2 file database really persist across a restart?
+
+on:
+  push:
+    branches: [experiment/podman-hapi-roundtrip]
+    paths:
+      - ".github/workflows/podman-kube-persist.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  HAPI: docker.io/hapiproject/hapi:v8.10.0-2@sha256:c5e53fb34bf39958c336837795f504673103f212e179ced14c8f7b96b585a182
+
+jobs:
+  kube-probes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      EVIDENCE_DIR: /tmp/evidence-kube
+    steps:
+      - name: kube play with exec liveness and httpGet readiness
+        run: |
+          set +e
+          mkdir -p "$EVIDENCE_DIR"; out="$EVIDENCE_DIR/kube.txt"
+          cat > /tmp/hapi-pod.yaml <<EOF
+          apiVersion: v1
+          kind: Pod
+          metadata:
+            name: hapi
+          spec:
+            containers:
+              - name: fhir
+                image: ${HAPI}
+                ports:
+                  - containerPort: 8080
+                    hostPort: 8080
+                livenessProbe:
+                  exec:
+                    command: ["java", "-cp", "/app", "HealthCheck"]
+                  initialDelaySeconds: 60
+                  periodSeconds: 10
+                readinessProbe:
+                  httpGet:
+                    path: /actuator/health/readiness
+                    port: 8080
+                  periodSeconds: 10
+          EOF
+          cp /tmp/hapi-pod.yaml "$EVIDENCE_DIR/"
+          podman kube play /tmp/hapi-pod.yaml >> "$out" 2>&1
+          for i in $(seq 1 40); do curl -fsS http://127.0.0.1:8080/fhir/metadata -o /dev/null 2>&1 && break; sleep 5; done
+          sleep 90
+          echo "--- readiness endpoint" >> "$out"; curl -s -i http://127.0.0.1:8080/actuator/health/readiness | head -8 >> "$out"; echo >> "$out"
+          echo "--- liveness endpoint" >> "$out"; curl -s -i http://127.0.0.1:8080/actuator/health/liveness | head -8 >> "$out"; echo >> "$out"
+          echo "--- container healthcheck config and state" >> "$out"
+          podman inspect hapi-fhir --format '{{json .Config.Healthcheck}}' >> "$out" 2>&1
+          podman inspect hapi-fhir --format '{{.State.Health.Status}} restarts={{.RestartCount}} {{range .State.Health.Log}}{{.ExitCode}}|{{end}}' >> "$out" 2>&1
+          podman pod ps >> "$out" 2>&1
+          cat "$out"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: evidence-kube
+          path: ${{ env.EVIDENCE_DIR }}
+          retention-days: 30
+
+  h2-persist:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [default-uid, openshift-uid]
+    env:
+      EVIDENCE_DIR: /tmp/evidence-h2
+    steps:
+      - name: H2 file database on a volume, write, restart, read back
+        run: |
+          set +e
+          mkdir -p "$EVIDENCE_DIR"; out="$EVIDENCE_DIR/h2.txt"
+          if [ "${{ matrix.mode }}" = openshift-uid ]; then U="--user 1000680000:0 --cap-drop=ALL --security-opt no-new-privileges"; else U=""; fi
+          sudo podman volume create hapi-data >/dev/null
+          sudo podman run -d --name h -p 127.0.0.1:8080:8080 $U \
+            -e SPRING_DATASOURCE_URL='jdbc:h2:file:/data/h2/hapi' \
+            -v hapi-data:/data "$HAPI" >> "$out" 2>&1
+          up() { for i in $(seq 1 60); do curl -fsS http://127.0.0.1:8080/fhir/metadata -o /dev/null 2>&1 && return 0; sleep 5; done; return 1; }
+          if up; then echo "up" >> "$out"; else echo "NOT UP" >> "$out"; fi
+          sudo podman logs h 2>&1 | grep -E "Database JDBC URL|AccessDenied|Permission denied|cannot|read-only" | head -6 >> "$out"
+          curl -s -X PUT -H 'Content-Type: application/fhir+json' \
+            -d '{"resourceType":"Patient","id":"persist-check","name":[{"family":"Synthetic"}]}' \
+            http://127.0.0.1:8080/fhir/Patient/persist-check -o /dev/null -w 'PUT %{http_code}\n' >> "$out"
+          sudo podman restart h >/dev/null 2>&1
+          sleep 5
+          if up; then echo "up after restart" >> "$out"; else echo "NOT UP after restart" >> "$out"; fi
+          curl -s http://127.0.0.1:8080/fhir/Patient/persist-check -o /dev/null -w 'GET after restart %{http_code}\n' >> "$out"
+          echo "--- files on the volume" >> "$out"
+          sudo ls -ln "$(sudo podman volume inspect hapi-data --format '{{.Mountpoint}}')" "$(sudo podman volume inspect hapi-data --format '{{.Mountpoint}}')/h2" >> "$out" 2>&1
+          cat "$out"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: evidence-h2-${{ matrix.mode }}
+          path: ${{ env.EVIDENCE_DIR }}
+          retention-days: 30
