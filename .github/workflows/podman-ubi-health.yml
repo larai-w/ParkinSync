@@ -195,6 +195,7 @@ jobs:
     steps:
       - name: Podman --health-cmd, string form vs exec form
         run: |
+          set +e
           mkdir -p "$EVIDENCE_DIR"; out="$EVIDENCE_DIR/podman.txt"
           podman run -d --name hs -p 127.0.0.1:8081:8080 --health-cmd 'java -cp /app HealthCheck' --health-interval 10s "$HAPI"
           podman run -d --name hj -p 127.0.0.1:8082:8080 --health-cmd '["java","-cp","/app","HealthCheck"]' --health-interval 10s "$HAPI"
@@ -213,6 +214,7 @@ jobs:
       - name: Quadlet HealthCmd exec form with Notify=healthy
         continue-on-error: true
         run: |
+          set +e
           out="$EVIDENCE_DIR/quadlet.txt"
           mkdir -p ~/.config/containers/systemd
           sudo loginctl enable-linger "$USER"
