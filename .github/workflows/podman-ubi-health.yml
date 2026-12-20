@@ -146,6 +146,7 @@ jobs:
           retention-days: 30
 
   health-why:
+    if: github.event_name == 'workflow_dispatch'
     # 11c: why does the shipped HealthCheck report unhealthy while FHIR works?
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -182,5 +183,68 @@ jobs:
         if: always()
         with:
           name: evidence-health-why-${{ env.ART }}
+          path: ${{ env.EVIDENCE_DIR }}
+          retention-days: 30
+
+  health-forms:
+    # 11d: string vs JSON (exec) form of the health command, Podman and Quadlet.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      EVIDENCE_DIR: /tmp/evidence-health-forms
+    steps:
+      - name: Podman --health-cmd, string form vs exec form
+        run: |
+          mkdir -p "$EVIDENCE_DIR"; out="$EVIDENCE_DIR/podman.txt"
+          podman run -d --name hs -p 127.0.0.1:8081:8080 --health-cmd 'java -cp /app HealthCheck' --health-interval 10s "$HAPI"
+          podman run -d --name hj -p 127.0.0.1:8082:8080 --health-cmd '["java","-cp","/app","HealthCheck"]' --health-interval 10s "$HAPI"
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8082/fhir/metadata -o /dev/null 2>&1 && break; sleep 5; done
+          sleep 25
+          for c in hs hj; do
+            echo "=== $c" >> "$out"
+            podman inspect $c --format '{{json .Config.Healthcheck}}' >> "$out"
+            podman healthcheck run $c >> "$out" 2>&1; echo "healthcheck run exit=$?" >> "$out"
+            podman inspect $c --format '{{.State.Health.Status}}' >> "$out"
+            podman inspect $c --format '{{range .State.Health.Log}}{{.ExitCode}} {{.Output}}|{{end}}' | head -c 800 >> "$out"; echo >> "$out"
+          done
+          cat "$out"
+          podman rm -f hs hj >/dev/null
+
+      - name: Quadlet HealthCmd exec form with Notify=healthy
+        continue-on-error: true
+        run: |
+          out="$EVIDENCE_DIR/quadlet.txt"
+          mkdir -p ~/.config/containers/systemd
+          sudo loginctl enable-linger "$USER"
+          for i in $(seq 1 20); do [ -S "/run/user/$(id -u)/bus" ] && break; sleep 1; done
+          export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus
+          for form in string json; do
+            if [ $form = string ]; then CMD='java -cp /app HealthCheck'; else CMD='["java","-cp","/app","HealthCheck"]'; fi
+            cat > ~/.config/containers/systemd/hapi-$form.container <<EOF
+          [Container]
+          Image=${HAPI}
+          PublishPort=127.0.0.1:$([ $form = string ] && echo 8083 || echo 8084):8080
+          HealthCmd=${CMD}
+          HealthInterval=10s
+          HealthStartPeriod=90s
+          Notify=healthy
+          [Service]
+          TimeoutStartSec=180
+          EOF
+          done
+          cp ~/.config/containers/systemd/hapi-*.container "$EVIDENCE_DIR/"
+          systemctl --user daemon-reload
+          /usr/libexec/podman/quadlet -dryrun -user 2>/dev/null | grep -E "health-cmd|^\[|ExecStart" | head -10 >> "$out" || true
+          for form in string json; do
+            s=$(date +%s); timeout 200 systemctl --user start hapi-$form.service; rc=$?; e=$(date +%s)
+            echo "=== $form: systemctl start rc=$rc after $((e-s))s; active=$(systemctl --user is-active hapi-$form.service)" >> "$out"
+            podman inspect systemd-hapi-$form --format '{{.State.Health.Status}} {{range .State.Health.Log}}{{.ExitCode}}:{{.Output}}|{{end}}' 2>&1 | head -c 400 >> "$out"; echo >> "$out"
+          done
+          cat "$out"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: evidence-health-forms
           path: ${{ env.EVIDENCE_DIR }}
           retention-days: 30
