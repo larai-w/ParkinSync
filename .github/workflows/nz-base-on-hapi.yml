@@ -1,0 +1,121 @@
+name: Experiment 14 (NZ Base IG installed into HAPI on Podman)
+
+# A New Zealand team running its own HAPI FHIR server would load NZ Base into
+# it. Install fhir.org.nz.ig.base 3.1.0 the way the HAPI README documents
+# (implementationguides.* properties), send ParkinSync's synthetic NZ Base
+# transaction bundle, and ask the server to $validate against NZ profiles.
+
+on:
+  push:
+    branches: [experiment/podman-hapi-roundtrip]
+    paths:
+      - ".github/workflows/nz-base-on-hapi.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  HAPI: docker.io/hapiproject/hapi:v8.10.0-2@sha256:c5e53fb34bf39958c336837795f504673103f212e179ced14c8f7b96b585a182
+  BUNDLE: fhir/nzbase/generated/bundle-synthetic-weekly-nzbase-transaction-bundle.json
+
+jobs:
+  nzbase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [install-only, install-and-validate-requests]
+    env:
+      EVIDENCE_DIR: /tmp/evidence-nzbase
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Start HAPI with NZ Base installed (${{ matrix.mode }})
+        run: |
+          mkdir -p "$EVIDENCE_DIR"
+          EXTRA=""
+          if [ "${{ matrix.mode }}" = install-and-validate-requests ]; then
+            EXTRA="-e hapi.fhir.validation.requests_enabled=true"
+          fi
+          podman run -d --name hapi -p 127.0.0.1:8080:8080 \
+            -e hapi.fhir.implementationguides.nzbase.name=fhir.org.nz.ig.base \
+            -e hapi.fhir.implementationguides.nzbase.version=3.1.0 \
+            -e hapi.fhir.implementationguides.nzbase.packageUrl=https://packages.fhir.org/fhir.org.nz.ig.base/3.1.0 \
+            -e hapi.fhir.implementationguides.nzbase.installMode=STORE_AND_INSTALL \
+            $EXTRA "$HAPI"
+          for i in $(seq 1 90); do curl -fsS http://127.0.0.1:8080/fhir/metadata -o /dev/null 2>&1 && break; sleep 5; done
+          curl -s -o /dev/null -w 'metadata %{http_code}\n' http://127.0.0.1:8080/fhir/metadata | tee "$EVIDENCE_DIR/start.txt"
+          podman logs hapi 2>&1 | grep -i -E "fhir.org.nz|package|implementation ?guide|installing|installed|error" | head -30 > "$EVIDENCE_DIR/install-log.txt"
+
+      - name: Is NZ Base in the server?
+        run: |
+          set +e
+          out="$EVIDENCE_DIR/installed.txt"
+          for sd in NzPatient NzMedicationStatement; do
+            curl -s "http://127.0.0.1:8080/fhir/StructureDefinition?url=http://hl7.org.nz/fhir/StructureDefinition/$sd&_summary=count" \
+              | python3 -c "import sys,json; print('$sd StructureDefinitions:', json.load(sys.stdin).get('total'))" >> "$out"
+          done
+          curl -s "http://127.0.0.1:8080/fhir/ImplementationGuide?_summary=count" | python3 -c "import sys,json; print('ImplementationGuide total:', json.load(sys.stdin).get('total'))" >> "$out"
+          curl -s "http://127.0.0.1:8080/fhir/ValueSet?url=http://nzmt.org.nz/vs&_summary=count" | python3 -c "import sys,json; print('ValueSet nzmt.org.nz/vs:', json.load(sys.stdin).get('total'))" >> "$out"
+          cat "$out"
+
+      - name: Send the NZ Base transaction bundle
+        run: |
+          set +e
+          code=$(curl -s -o "$EVIDENCE_DIR/transaction-response.json" -w '%{http_code}' \
+            -X POST -H 'Content-Type: application/fhir+json' --data-binary @"$BUNDLE" http://127.0.0.1:8080/fhir)
+          echo "transaction HTTP $code" | tee "$EVIDENCE_DIR/transaction.txt"
+          python3 - "$EVIDENCE_DIR/transaction-response.json" >> "$EVIDENCE_DIR/transaction.txt" <<'PY'
+          import json, sys, collections
+          d = json.load(open(sys.argv[1]))
+          if d.get("resourceType") == "Bundle":
+              print(collections.Counter(e.get("response", {}).get("status") for e in d.get("entry", [])))
+          else:
+              for i in d.get("issue", [])[:15]:
+                  print(i.get("severity"), "|", (i.get("diagnostics") or "")[:300])
+          PY
+          cat "$EVIDENCE_DIR/transaction.txt"
+
+      - name: $validate against NZ profiles
+        run: |
+          set +e
+          python3 - <<'PY' | tee "$EVIDENCE_DIR/validate.txt"
+          import json, urllib.request, collections, os
+          b = json.load(open(os.environ["BUNDLE"]))
+          seen = set()
+          for e in b["entry"]:
+              r = e["resource"]
+              prof = (r.get("meta", {}).get("profile") or [None])[0]
+              key = (r["resourceType"], prof)
+              if key in seen:
+                  continue
+              seen.add(key)
+              url = f"http://127.0.0.1:8080/fhir/{r['resourceType']}/$validate"
+              if prof:
+                  url += f"?profile={prof}"
+              req = urllib.request.Request(url, data=json.dumps(r).encode(), method="POST",
+                                           headers={"Content-Type": "application/fhir+json"})
+              try:
+                  body = urllib.request.urlopen(req, timeout=120).read()
+              except urllib.error.HTTPError as err:
+                  body = err.read()
+              oo = json.loads(body)
+              sev = collections.Counter(i.get("severity") for i in oo.get("issue", []))
+              print(f"== {r['resourceType']} profile={prof} -> {dict(sev)}")
+              for i in oo.get("issue", []):
+                  if i.get("severity") in ("error", "fatal", "warning"):
+                      print("  ", i.get("severity"), "|", (i.get("diagnostics") or "")[:260])
+          PY
+
+      - name: Collect logs
+        if: always()
+        run: podman logs --tail 120 hapi > "$EVIDENCE_DIR/hapi-tail.log" 2>&1 || true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: evidence-nzbase-${{ matrix.mode }}
+          path: ${{ env.EVIDENCE_DIR }}
+          retention-days: 30
