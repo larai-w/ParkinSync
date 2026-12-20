@@ -1,0 +1,289 @@
+name: Podman experiments (Quadlet, compose, Ansible)
+
+# Branch-only experiments: run the published HAPI FHIR image the ways a
+# RHEL/OpenShift user would, and record where the documented Docker steps
+# need changes. Every job uploads its evidence as an artifact.
+
+on:
+  push:
+    branches: [experiment/podman-hapi-roundtrip]
+    paths:
+      - ".github/workflows/podman-experiments.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: podman-experiments-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  HAPI_REF: hapiproject/hapi:v8.10.0-2@sha256:c5e53fb34bf39958c336837795f504673103f212e179ced14c8f7b96b585a182
+  RHEL_REGISTRIES: |
+    unqualified-search-registries = ["registry.access.redhat.com", "registry.redhat.io", "docker.io"]
+    short-name-mode = "enforcing"
+
+jobs:
+  quadlet:
+    # Experiment 3: HAPI FHIR as a rootless systemd service via Quadlet,
+    # the way RHEL documents running long-lived containers.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      EVIDENCE_DIR: /tmp/evidence-quadlet
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Prepare user systemd and RHEL-like registries
+        run: |
+          mkdir -p "$EVIDENCE_DIR" ~/.config/containers/systemd
+          printf '%s' "$RHEL_REGISTRIES" > ~/.config/containers/registries.conf
+          sudo loginctl enable-linger "$USER"
+          for i in $(seq 1 20); do [ -S "/run/user/$(id -u)/bus" ] && break; sleep 1; done
+          echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
+          echo "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus" >> "$GITHUB_ENV"
+          podman --version | tee "$EVIDENCE_DIR/podman-version.txt"
+          ls /usr/lib/systemd/user-generators/ /usr/libexec/podman/ 2>&1 | tee "$EVIDENCE_DIR/generators.txt" || true
+
+      - name: (3a) Quadlet unit with the README's short image name (evidence only)
+        continue-on-error: true
+        run: |
+          cat > ~/.config/containers/systemd/hapi-short.container <<EOF
+          [Unit]
+          Description=HAPI FHIR (short image name)
+          [Container]
+          Image=${HAPI_REF}
+          PublishPort=127.0.0.1:8081:8080
+          [Service]
+          TimeoutStartSec=300
+          EOF
+          systemctl --user daemon-reload
+          systemctl --user start hapi-short.service 2>&1 | tee "$EVIDENCE_DIR/3a-start.log"
+          sleep 5
+          systemctl --user status hapi-short.service --no-pager 2>&1 | tee "$EVIDENCE_DIR/3a-status.log" || true
+          journalctl --user -u hapi-short.service --no-pager -n 40 2>&1 | tee "$EVIDENCE_DIR/3a-journal.log" || true
+
+      - name: (3b) Quadlet unit with the fully qualified name
+        run: |
+          systemctl --user stop hapi-short.service 2>/dev/null || true
+          cat > ~/.config/containers/systemd/hapi.container <<EOF
+          [Unit]
+          Description=HAPI FHIR
+          [Container]
+          Image=docker.io/${HAPI_REF}
+          PublishPort=127.0.0.1:8080:8080
+          [Service]
+          Restart=on-failure
+          TimeoutStartSec=600
+          [Install]
+          WantedBy=default.target
+          EOF
+          cp ~/.config/containers/systemd/hapi.container "$EVIDENCE_DIR/"
+          systemctl --user daemon-reload
+          /usr/libexec/podman/quadlet -dryrun -user 2>&1 | sed -n '1,60p' > "$EVIDENCE_DIR/3b-quadlet-dryrun.txt" || true
+          systemctl --user start hapi.service
+          systemctl --user status hapi.service --no-pager | tee "$EVIDENCE_DIR/3b-status.log"
+
+      - name: (3b) Verify FHIR round trip against the Quadlet service
+        run: |
+          python scripts/verify_fhir_roundtrip.py --base-url http://127.0.0.1:8080/fhir \
+            --report "$EVIDENCE_DIR/3b-roundtrip.json" --wait-seconds 400
+
+      - name: (3c) Restart policy - kill the container, expect systemd to bring it back
+        continue-on-error: true
+        run: |
+          podman kill systemd-hapi 2>&1 | tee "$EVIDENCE_DIR/3c-kill.log"
+          sleep 20
+          systemctl --user status hapi.service --no-pager 2>&1 | tee "$EVIDENCE_DIR/3c-status.log"
+          python scripts/verify_fhir_roundtrip.py --base-url http://127.0.0.1:8080/fhir \
+            --report "$EVIDENCE_DIR/3c-roundtrip.json" --wait-seconds 400
+
+      - name: Collect journal
+        if: always()
+        run: journalctl --user -u hapi.service --no-pager -n 80 > "$EVIDENCE_DIR/journal-hapi.log" 2>&1 || true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: evidence-quadlet
+          path: ${{ env.EVIDENCE_DIR }}
+          retention-days: 30
+
+  compose:
+    # Experiment 4: the README's docker-compose example (HAPI + PostgreSQL),
+    # verbatim, with podman-compose under RHEL-like registries.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      EVIDENCE_DIR: /tmp/evidence-compose
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install podman-compose and apply RHEL-like registries
+        run: |
+          mkdir -p "$EVIDENCE_DIR" ~/.config/containers /tmp/compose
+          printf '%s' "$RHEL_REGISTRIES" > ~/.config/containers/registries.conf
+          python -m pip install --quiet podman-compose
+          podman-compose version 2>&1 | tee "$EVIDENCE_DIR/podman-compose-version.txt"
+
+      - name: Write the README example verbatim
+        working-directory: /tmp/compose
+        run: |
+          cat > docker-compose.yml <<'EOF'
+          version: '3.7'
+
+          services:
+            fhir:
+              container_name: fhir
+              image: "hapiproject/hapi:latest"
+              ports:
+                - "8080:8080"
+              configs:
+                - source: hapi
+                  target: /app/config/application.yaml
+              depends_on:
+                - db
+
+
+            db:
+              image: postgres
+              restart: always
+              environment:
+                POSTGRES_PASSWORD: admin
+                POSTGRES_USER: admin
+                POSTGRES_DB: hapi
+              volumes:
+                - ./hapi.postgress.data:/var/lib/postgresql/data
+
+          configs:
+            hapi:
+               file: ./hapi.application.yaml
+          EOF
+          cat > hapi.application.yaml <<'EOF'
+          spring:
+            datasource:
+              url: 'jdbc:postgresql://db:5432/hapi'
+              username: admin
+              password: admin
+              driverClassName: org.postgresql.Driver
+            jpa:
+              properties:
+                hibernate.dialect: ca.uhn.fhir.jpa.model.dialect.HapiFhirPostgresDialect
+                hibernate.search.enabled: false
+          EOF
+          cp docker-compose.yml hapi.application.yaml "$EVIDENCE_DIR/"
+
+      - name: (4a) podman-compose up with the README file as is (evidence only)
+        continue-on-error: true
+        working-directory: /tmp/compose
+        run: |
+          set -o pipefail
+          timeout 300 podman-compose up -d < /dev/null 2>&1 | tee "$EVIDENCE_DIR/4a-up.log"
+          podman ps -a 2>&1 | tee "$EVIDENCE_DIR/4a-ps.log"
+          podman-compose down 2>&1 | tail -5 || true
+
+      - name: (4b) Same file with fully qualified image names
+        working-directory: /tmp/compose
+        run: |
+          sed -i 's|image: "hapiproject/hapi:latest"|image: "docker.io/hapiproject/hapi:latest"|; s|image: postgres$|image: docker.io/library/postgres|' docker-compose.yml
+          cp docker-compose.yml "$EVIDENCE_DIR/docker-compose.qualified.yml"
+          podman-compose up -d 2>&1 | tee "$EVIDENCE_DIR/4b-up.log"
+          podman ps -a 2>&1 | tee "$EVIDENCE_DIR/4b-ps.log"
+          podman image inspect docker.io/hapiproject/hapi:latest --format '{{.Digest}}' > "$EVIDENCE_DIR/4b-hapi-digest.txt" || true
+
+      - name: (4b) Verify FHIR round trip against compose (HAPI + PostgreSQL)
+        run: |
+          python scripts/verify_fhir_roundtrip.py --base-url http://127.0.0.1:8080/fhir \
+            --report "$EVIDENCE_DIR/4b-roundtrip.json" --wait-seconds 400
+
+      - name: (4b) Confirm HAPI really used PostgreSQL
+        if: always()
+        run: |
+          podman logs fhir 2>&1 | grep -i -E "postgres|dialect|jdbc" | head -20 > "$EVIDENCE_DIR/4b-db-evidence.log" || true
+          podman logs --tail 120 fhir > "$EVIDENCE_DIR/4b-fhir-tail.log" 2>&1 || true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: evidence-compose
+          path: ${{ env.EVIDENCE_DIR }}
+          retention-days: 30
+
+  ansible:
+    # Experiment 5: deploy the same image with Ansible's containers.podman
+    # collection, as a RHEL/AAP user would automate it.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      EVIDENCE_DIR: /tmp/evidence-ansible
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install ansible-core and containers.podman; RHEL-like registries
+        run: |
+          mkdir -p "$EVIDENCE_DIR" ~/.config/containers /tmp/ansible
+          printf '%s' "$RHEL_REGISTRIES" > ~/.config/containers/registries.conf
+          python -m pip install --quiet ansible-core
+          ansible-galaxy collection install containers.podman 2>&1 | tail -2 | tee "$EVIDENCE_DIR/collection.txt"
+          ansible --version | head -2 | tee "$EVIDENCE_DIR/ansible-version.txt"
+
+      - name: Write playbook
+        working-directory: /tmp/ansible
+        run: |
+          cat > hapi.yml <<'EOF'
+          - name: Run HAPI FHIR with Podman
+            hosts: localhost
+            connection: local
+            gather_facts: false
+            vars:
+              hapi_image: "{{ lookup('env', 'HAPI_IMAGE_UNDER_TEST') }}"
+            tasks:
+              - name: HAPI FHIR container
+                containers.podman.podman_container:
+                  name: hapi
+                  image: "{{ hapi_image }}"
+                  state: started
+                  ports:
+                    - "127.0.0.1:8080:8080"
+          EOF
+          cp hapi.yml "$EVIDENCE_DIR/"
+
+      - name: (5a) Playbook with the short image name (evidence only)
+        continue-on-error: true
+        working-directory: /tmp/ansible
+        env:
+          HAPI_IMAGE_UNDER_TEST: ${{ env.HAPI_REF }}
+        run: |
+          set -o pipefail
+          ansible-playbook hapi.yml 2>&1 | tee "$EVIDENCE_DIR/5a-short.log"
+
+      - name: (5b) Playbook with the fully qualified name
+        working-directory: /tmp/ansible
+        env:
+          HAPI_IMAGE_UNDER_TEST: docker.io/${{ env.HAPI_REF }}
+        run: |
+          podman rm -f hapi 2>/dev/null || true
+          ansible-playbook hapi.yml 2>&1 | tee "$EVIDENCE_DIR/5b-qualified.log"
+          ansible-playbook hapi.yml 2>&1 | tail -4 | tee "$EVIDENCE_DIR/5b-second-run-idempotence.log"
+
+      - name: (5b) Verify FHIR round trip
+        run: |
+          python scripts/verify_fhir_roundtrip.py --base-url http://127.0.0.1:8080/fhir \
+            --report "$EVIDENCE_DIR/5b-roundtrip.json" --wait-seconds 400
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: evidence-ansible
+          path: ${{ env.EVIDENCE_DIR }}
+          retention-days: 30
