@@ -1,0 +1,144 @@
+name: Podman experiments 10-11 (UBI base, health check)
+
+# 10: Red Hat customers are often required to run on UBI. Rebuild the
+#     published HAPI image's /app on registry.access.redhat.com/ubi9 OpenJDK 21
+#     and check it under an OpenShift-style arbitrary UID.
+# 11: The image ships /app/HealthCheck (issue #958). Check it as a Podman
+#     health check and as a Quadlet HealthCmd with Notify=healthy.
+
+on:
+  push:
+    branches: [experiment/podman-hapi-roundtrip]
+    paths:
+      - ".github/workflows/podman-ubi-health.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  HAPI: docker.io/hapiproject/hapi:v8.10.0-2@sha256:c5e53fb34bf39958c336837795f504673103f212e179ced14c8f7b96b585a182
+  UBI_JDK: registry.access.redhat.com/ubi9/openjdk-21-runtime:latest
+
+jobs:
+  ubi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      EVIDENCE_DIR: /tmp/evidence-ubi
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Inspect the published image
+        run: |
+          mkdir -p "$EVIDENCE_DIR" /tmp/ubi
+          sudo podman pull -q "$HAPI" >/dev/null
+          sudo podman image inspect "$HAPI" --format '{{json .Config.Entrypoint}}' | tee "$EVIDENCE_DIR/entrypoint.json"
+          cid=$(sudo podman create "$HAPI")
+          sudo podman export "$cid" | tar -t | grep -E '^app/' | head -20 | tee "$EVIDENCE_DIR/app-files.txt"
+          sudo podman rm "$cid" >/dev/null
+
+      - name: Build HAPI on UBI 9 OpenJDK 21
+        working-directory: /tmp/ubi
+        run: |
+          EP=$(cat "$EVIDENCE_DIR/entrypoint.json")
+          cat > Containerfile <<EOF
+          FROM ${HAPI} AS published
+          FROM ${UBI_JDK}
+          COPY --from=published --chown=185:0 /app /app
+          WORKDIR /app
+          USER 185
+          EXPOSE 8080
+          ENTRYPOINT ${EP}
+          EOF
+          cp Containerfile "$EVIDENCE_DIR/"
+          sudo podman build -t localhost/hapi-ubi:test . 2>&1 | tail -5 | tee "$EVIDENCE_DIR/build.log"
+          sudo podman images --format '{{.Repository}}:{{.Tag}} {{.Size}}' | grep -E "hapi" | tee "$EVIDENCE_DIR/sizes.txt"
+          sudo podman run --rm --entrypoint java localhost/hapi-ubi:test -version 2>&1 | tee "$EVIDENCE_DIR/java-version.txt"
+
+      - name: Run the UBI image with an OpenShift-style UID
+        run: |
+          sudo podman run -d --name hapi-ubi -p 127.0.0.1:8080:8080 \
+            --user 1000680000:0 --cap-drop=ALL --security-opt no-new-privileges \
+            localhost/hapi-ubi:test
+          sleep 5
+          sudo podman top hapi-ubi user group | tee "$EVIDENCE_DIR/top.txt" || true
+
+      - name: Verify FHIR round trip on UBI
+        run: |
+          python scripts/verify_fhir_roundtrip.py --base-url http://127.0.0.1:8080/fhir \
+            --report "$EVIDENCE_DIR/roundtrip.json" --wait-seconds 400
+
+      - name: Collect logs
+        if: always()
+        run: sudo podman logs --tail 60 hapi-ubi > "$EVIDENCE_DIR/hapi-tail.log" 2>&1 || true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: evidence-ubi
+          path: ${{ env.EVIDENCE_DIR }}
+          retention-days: 30
+
+  healthcheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      EVIDENCE_DIR: /tmp/evidence-health
+    steps:
+      - name: (11a) Podman --health-cmd with the shipped HealthCheck
+        continue-on-error: true
+        run: |
+          mkdir -p "$EVIDENCE_DIR"
+          podman run -d --name hapi-h -p 127.0.0.1:8080:8080 \
+            --health-cmd 'java -cp /app HealthCheck' --health-interval 10s \
+            --health-start-period 120s --health-retries 3 "$HAPI"
+          for i in $(seq 1 40); do
+            s=$(podman inspect hapi-h --format '{{.State.Health.Status}}' 2>/dev/null)
+            echo "$(date -u +%T) $s" >> "$EVIDENCE_DIR/11a-status.txt"
+            [ "$s" = healthy ] && break; sleep 10
+          done
+          tail -3 "$EVIDENCE_DIR/11a-status.txt"
+          podman healthcheck run hapi-h; echo "healthcheck exit=$?" | tee -a "$EVIDENCE_DIR/11a-status.txt"
+          podman inspect hapi-h --format '{{json .State.Health}}' | head -c 1500 > "$EVIDENCE_DIR/11a-health.json"
+          podman rm -f hapi-h >/dev/null
+
+      - name: (11b) Quadlet HealthCmd with Notify=healthy
+        continue-on-error: true
+        run: |
+          mkdir -p ~/.config/containers/systemd
+          sudo loginctl enable-linger "$USER"
+          for i in $(seq 1 20); do [ -S "/run/user/$(id -u)/bus" ] && break; sleep 1; done
+          export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus
+          cat > ~/.config/containers/systemd/hapi.container <<EOF
+          [Unit]
+          Description=HAPI FHIR with health check
+          [Container]
+          Image=${HAPI}
+          PublishPort=127.0.0.1:8080:8080
+          HealthCmd=java -cp /app HealthCheck
+          HealthInterval=10s
+          HealthStartPeriod=120s
+          HealthRetries=3
+          Notify=healthy
+          [Service]
+          TimeoutStartSec=600
+          EOF
+          cp ~/.config/containers/systemd/hapi.container "$EVIDENCE_DIR/"
+          systemctl --user daemon-reload
+          start=$(date +%s)
+          systemctl --user start hapi.service; rc=$?
+          end=$(date +%s)
+          echo "systemctl start rc=$rc after $((end-start))s" | tee "$EVIDENCE_DIR/11b-start.txt"
+          curl -s -o /dev/null -w 'metadata right after start: %{http_code}\n' http://127.0.0.1:8080/fhir/metadata | tee -a "$EVIDENCE_DIR/11b-start.txt"
+          systemctl --user status hapi.service --no-pager > "$EVIDENCE_DIR/11b-status.log" 2>&1 || true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: evidence-health
+          path: ${{ env.EVIDENCE_DIR }}
+          retention-days: 30
