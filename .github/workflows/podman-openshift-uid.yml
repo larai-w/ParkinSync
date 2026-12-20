@@ -3,6 +3,7 @@ name: Podman experiment 9 (OpenShift-style arbitrary UID)
 # OpenShift's restricted SCC runs containers as a random high UID with GID 0
 # and drops all capabilities. Reproduce that with Podman and check whether
 # the published HAPI image starts, serves FHIR, and can write its H2 files.
+# Rootful Podman (sudo): a rootless user namespace cannot map UID 1000680000.
 
 on:
   push:
@@ -38,8 +39,8 @@ jobs:
       - name: Image facts
         run: |
           mkdir -p "$EVIDENCE_DIR"
-          podman pull -q "$HAPI" >/dev/null
-          podman image inspect "$HAPI" --format 'User={{.Config.User}} WorkingDir={{.Config.WorkingDir}} Entrypoint={{json .Config.Entrypoint}}' | tee "$EVIDENCE_DIR/image.txt"
+          sudo podman pull -q "$HAPI" >/dev/null
+          sudo podman image inspect "$HAPI" --format 'User={{.Config.User}} WorkingDir={{.Config.WorkingDir}} Entrypoint={{json .Config.Entrypoint}}' | tee "$EVIDENCE_DIR/image.txt"
 
       - name: Run (${{ matrix.mode }})
         run: |
@@ -49,9 +50,9 @@ jobs:
             openshift-uid-file-db) EXTRA="--user 1000680000:0 --cap-drop=ALL --security-opt no-new-privileges -e spring.datasource.url=jdbc:h2:file:/app/data/h2/hapi -v hapi-data:/app/data" ;;
           esac
           echo "$EXTRA" > "$EVIDENCE_DIR/flags.txt"
-          podman run -d --name hapi -p 127.0.0.1:8080:8080 $EXTRA "$HAPI"
+          sudo podman run -d --name hapi -p 127.0.0.1:8080:8080 $EXTRA "$HAPI"
           sleep 5
-          podman top hapi user group 2>&1 | tee "$EVIDENCE_DIR/top.txt" || true
+          sudo podman top hapi user group 2>&1 | tee "$EVIDENCE_DIR/top.txt" || true
 
       - name: Verify FHIR round trip
         run: |
@@ -61,9 +62,9 @@ jobs:
       - name: Collect logs
         if: always()
         run: |
-          podman ps -a --format '{{.Names}} {{.Status}}' > "$EVIDENCE_DIR/ps.txt" 2>&1 || true
-          podman logs hapi 2>&1 | grep -i -E "permission denied|accessdenied|read-only|cannot (create|write)|AccessDeniedException|Started Application|JDBC URL" | head -20 > "$EVIDENCE_DIR/log-highlights.txt" || true
-          podman logs --tail 80 hapi > "$EVIDENCE_DIR/hapi-tail.log" 2>&1 || true
+          sudo podman ps -a --format '{{.Names}} {{.Status}}' > "$EVIDENCE_DIR/ps.txt" 2>&1 || true
+          sudo podman logs hapi 2>&1 | grep -i -E "permission denied|accessdenied|read-only|cannot (create|write)|AccessDeniedException|Started Application|JDBC URL" | head -20 > "$EVIDENCE_DIR/log-highlights.txt" || true
+          sudo podman logs --tail 80 hapi > "$EVIDENCE_DIR/hapi-tail.log" 2>&1 || true
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
