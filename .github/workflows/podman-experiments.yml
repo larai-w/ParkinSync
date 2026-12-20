@@ -376,3 +376,96 @@ jobs:
           name: evidence-compose-config-${{ matrix.engine }}
           path: ${{ env.EVIDENCE_DIR }}
           retention-days: 30
+
+  compose-persistence:
+    # Experiment 7: does data survive a HAPI restart? Docker Compose with the
+    # README's configs: vs podman-compose with configs: (ignored, see #6) vs
+    # podman-compose with a bind mount of the same file.
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [docker-configs, podman-configs, podman-bind]
+    env:
+      EVIDENCE_DIR: /tmp/evidence-persist
+    steps:
+      - name: Write compose file for ${{ matrix.variant }}
+        run: |
+          mkdir -p "$EVIDENCE_DIR" /tmp/p && cd /tmp/p
+          if [ "${{ matrix.variant }}" = podman-bind ]; then
+            CFG='              volumes:
+                - ./hapi.application.yaml:/app/config/application.yaml:ro,Z'
+            TOP=''
+          else
+            CFG='              configs:
+                - source: hapi
+                  target: /app/config/application.yaml'
+            TOP='configs:
+            hapi:
+              file: ./hapi.application.yaml'
+          fi
+          cat > docker-compose.yml <<EOF
+          services:
+            fhir:
+              container_name: fhir
+              image: "docker.io/hapiproject/hapi:latest"
+              ports:
+                - "8080:8080"
+          ${CFG}
+              depends_on:
+                - db
+            db:
+              image: docker.io/library/postgres
+              restart: always
+              environment:
+                POSTGRES_PASSWORD: admin
+                POSTGRES_USER: admin
+                POSTGRES_DB: hapi
+              volumes:
+                - ./hapi.postgress.data:/var/lib/postgresql/data
+          ${TOP}
+          EOF
+          sed -i 's/^          //' docker-compose.yml
+          cat > hapi.application.yaml <<'EOF'
+          spring:
+            datasource:
+              url: 'jdbc:postgresql://db:5432/hapi'
+              username: admin
+              password: admin
+              driverClassName: org.postgresql.Driver
+            jpa:
+              properties:
+                hibernate.dialect: ca.uhn.fhir.jpa.model.dialect.HapiFhirPostgresDialect
+                hibernate.search.enabled: false
+          EOF
+          sed -i 's/^          //' hapi.application.yaml
+          cp docker-compose.yml "$EVIDENCE_DIR/compose.yml"
+
+      - name: Up
+        working-directory: /tmp/p
+        run: |
+          case "${{ matrix.variant }}" in
+            docker-*) echo "CE=docker" >> "$GITHUB_ENV"; docker compose up -d 2>&1 | tail -3 ;;
+            *) python -m pip install --quiet podman-compose; echo "CE=podman" >> "$GITHUB_ENV"; podman-compose up -d 2>&1 | tail -3 ;;
+          esac
+
+      - name: Wait, write one synthetic Patient, restart HAPI, read it back
+        run: |
+          wait_up() { for i in $(seq 1 120); do curl -fsS http://127.0.0.1:8080/fhir/metadata >/dev/null 2>&1 && return 0; sleep 5; done; return 1; }
+          wait_up || { echo "not up" | tee "$EVIDENCE_DIR/result.txt"; $CE logs --tail 60 fhir > "$EVIDENCE_DIR/fhir-tail.log" 2>&1; exit 1; }
+          $CE logs fhir 2>&1 | grep -E "Database JDBC URL|Database dialect" | head -2 | tee "$EVIDENCE_DIR/db-used.txt"
+          curl -fsS -X PUT -H 'Content-Type: application/fhir+json' \
+            -d '{"resourceType":"Patient","id":"persist-check","name":[{"family":"Synthetic"}]}' \
+            http://127.0.0.1:8080/fhir/Patient/persist-check -o /dev/null -w 'PUT %{http_code}\n' | tee "$EVIDENCE_DIR/result.txt"
+          $CE restart fhir >/dev/null
+          sleep 5
+          wait_up || { echo "not up after restart" | tee -a "$EVIDENCE_DIR/result.txt"; exit 1; }
+          curl -sS http://127.0.0.1:8080/fhir/Patient/persist-check -o /dev/null -w 'GET after restart %{http_code}\n' | tee -a "$EVIDENCE_DIR/result.txt"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: evidence-persist-${{ matrix.variant }}
+          path: ${{ env.EVIDENCE_DIR }}
+          retention-days: 30
