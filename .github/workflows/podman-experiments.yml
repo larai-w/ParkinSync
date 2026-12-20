@@ -287,3 +287,92 @@ jobs:
           name: evidence-ansible
           path: ${{ env.EVIDENCE_DIR }}
           retention-days: 30
+
+  compose-config:
+    # Experiment 6: does the README's compose example actually make HAPI use
+    # PostgreSQL? Compare Docker Compose and podman-compose on the same file
+    # (fully qualified images), and check the mounted config and the JDBC URL.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [docker, podman]
+    env:
+      EVIDENCE_DIR: /tmp/evidence-compose-config
+    steps:
+      - name: Write the README example (fully qualified images)
+        run: |
+          mkdir -p "$EVIDENCE_DIR" /tmp/c && cd /tmp/c
+          cat > docker-compose.yml <<'EOF'
+          services:
+            fhir:
+              container_name: fhir
+              image: "docker.io/hapiproject/hapi:latest"
+              ports:
+                - "8080:8080"
+              configs:
+                - source: hapi
+                  target: /app/config/application.yaml
+              depends_on:
+                - db
+            db:
+              image: docker.io/library/postgres
+              restart: always
+              environment:
+                POSTGRES_PASSWORD: admin
+                POSTGRES_USER: admin
+                POSTGRES_DB: hapi
+              volumes:
+                - ./hapi.postgress.data:/var/lib/postgresql/data
+          configs:
+            hapi:
+               file: ./hapi.application.yaml
+          EOF
+          cat > hapi.application.yaml <<'EOF'
+          spring:
+            datasource:
+              url: 'jdbc:postgresql://db:5432/hapi'
+              username: admin
+              password: admin
+              driverClassName: org.postgresql.Driver
+            jpa:
+              properties:
+                hibernate.dialect: ca.uhn.fhir.jpa.model.dialect.HapiFhirPostgresDialect
+                hibernate.search.enabled: false
+          EOF
+
+      - name: Up (${{ matrix.engine }})
+        working-directory: /tmp/c
+        run: |
+          if [ "${{ matrix.engine }}" = docker ]; then
+            docker compose version | tee "$EVIDENCE_DIR/version.txt"
+            docker compose up -d 2>&1 | tail -5
+            CE=docker
+          else
+            python -m pip install --quiet podman-compose
+            podman-compose version | tee "$EVIDENCE_DIR/version.txt"
+            podman-compose up -d 2>&1 | tail -5
+            CE=podman
+          fi
+          echo "CE=$CE" >> "$GITHUB_ENV"
+
+      - name: Inspect mounts and the config file inside the container
+        run: |
+          $CE inspect fhir --format '{{json .Mounts}}' > "$EVIDENCE_DIR/mounts.json" 2>&1 || true
+          $CE image inspect $($CE inspect fhir --format '{{.Image}}') --format '{{json .Config.Entrypoint}} {{json .Config.Cmd}} {{json .Config.WorkingDir}} {{json .Config.Env}}' > "$EVIDENCE_DIR/image-config.txt" 2>&1 || true
+          $CE exec fhir ls -la /app/config 2>&1 | tee "$EVIDENCE_DIR/app-config-ls.txt" || true
+          $CE exec fhir cat /app/config/application.yaml 2>&1 | head -5 > "$EVIDENCE_DIR/app-config-head.txt" || true
+
+      - name: Wait for HAPI and record which database it used
+        run: |
+          for i in $(seq 1 80); do curl -fsS http://127.0.0.1:8080/fhir/metadata >/dev/null 2>&1 && break; sleep 5; done
+          curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/fhir/metadata | tee "$EVIDENCE_DIR/metadata-status.txt"
+          $CE logs fhir 2>&1 | grep -i -E "JDBC URL|Database driver|Database dialect|jdbc:" | head -8 | tee "$EVIDENCE_DIR/db-used.txt"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: evidence-compose-config-${{ matrix.engine }}
+          path: ${{ env.EVIDENCE_DIR }}
+          retention-days: 30
