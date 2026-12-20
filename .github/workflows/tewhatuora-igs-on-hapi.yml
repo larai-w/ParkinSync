@@ -1,4 +1,6 @@
 name: Experiment 15 (Te Whatu Ora IGs installed into HAPI)
+# 15b: same, with per-IG fetchDependencies=true, to see whether the default
+# install_transitive_ig_dependencies=true alone installs dependencies.
 
 # An NZ team hosting its own HAPI FHIR server would load the Health NZ
 # implementation guides into it. Shared Care (1.4.8) pins NZ Base 3.0.1 and
@@ -26,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [sdhr, sharedcare, both]
+        mode: [sharedcare, sharedcare-fetchdeps, both-fetchdeps]
     env:
       EVIDENCE_DIR: /tmp/evidence-tw
     steps:
@@ -34,13 +36,16 @@ jobs:
         run: |
           mkdir -p "$EVIDENCE_DIR"
           ARGS=""
-          if [ "${{ matrix.mode }}" != sharedcare ]; then
+          case "${{ matrix.mode }}" in *fetchdeps) FD=true ;; *) FD=false ;; esac
+          if [ "${{ matrix.mode }}" = both-fetchdeps ]; then
+            ARGS="$ARGS -e hapi.fhir.implementationguides.sdhr.fetchDependencies=$FD"
             ARGS="$ARGS -e hapi.fhir.implementationguides.sdhr.name=tewhatuora.fhir.nz-shared-digital-health-record"
             ARGS="$ARGS -e hapi.fhir.implementationguides.sdhr.version=1.1.6"
             ARGS="$ARGS -e hapi.fhir.implementationguides.sdhr.packageUrl=https://fhir-ig.digital.health.nz/sdhr/package.tgz"
             ARGS="$ARGS -e hapi.fhir.implementationguides.sdhr.installMode=STORE_AND_INSTALL"
           fi
-          if [ "${{ matrix.mode }}" != sdhr ]; then
+          if true; then
+            ARGS="$ARGS -e hapi.fhir.implementationguides.sharedcare.fetchDependencies=$FD"
             ARGS="$ARGS -e hapi.fhir.implementationguides.sharedcare.name=tewhatuora.sharedcare"
             ARGS="$ARGS -e hapi.fhir.implementationguides.sharedcare.version=1.4.8"
             ARGS="$ARGS -e hapi.fhir.implementationguides.sharedcare.packageUrl=https://fhir-ig.digital.health.nz/shared-care/package.tgz"
@@ -49,7 +54,7 @@ jobs:
           start=$(date +%s)
           podman run -d --name hapi -p 127.0.0.1:8080:8080 $ARGS "$HAPI"
           ok=no
-          for i in $(seq 1 240); do
+          for i in $(seq 1 420); do
             if curl -fsS http://127.0.0.1:8080/fhir/metadata -o /dev/null 2>/dev/null; then ok=yes; break; fi
             [ "$(podman inspect -f '{{.State.Running}}' hapi)" = true ] || break
             sleep 5
@@ -65,12 +70,12 @@ jobs:
           {
             echo "skipped (status draft etc): $(grep -c 'Skipping installation' "$L")"
             echo "package fetch lines:"; grep -o -E 'Parsing package .tar.gz \([0-9]+ bytes\) from [^ ]+' "$L" | sort -u
-            echo "dependency lines:"; grep -i -E 'dependenc' "$L" | sed 's/.*\] [a-z.A-Z]* *: //' | sort -u | head -20
+            echo "installing lines:"; grep -o -E 'Installing package: [^ ]+' "$L" | sort | uniq -c
             echo "errors:"; grep -E ' ERROR |Exception' "$L" | sed 's/.*\] [a-z.A-Z]* *: //' | cut -c1-300 | sort | uniq -c | sort -rn | head -15
           } > "$EVIDENCE_DIR/summary.txt"
           for u in http://hl7.org.nz/fhir/StructureDefinition/NzPatient \
                    https://fhir-ig.digital.health.nz/sdhr/StructureDefinition/SDHRCondition \
-                   https://fhir-ig.digital.health.nz/shared-care/StructureDefinition/SharedCarePatient; do
+                   http://hl7.org.nz/fhir/StructureDefinition/NzPractitioner; do
             n=$(curl -s "http://127.0.0.1:8080/fhir/StructureDefinition?url=$u&_summary=count" | python3 -c "import sys,json; print(json.load(sys.stdin).get('total'))" 2>/dev/null)
             echo "SD $u -> $n" >> "$EVIDENCE_DIR/summary.txt"
           done
