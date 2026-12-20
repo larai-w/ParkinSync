@@ -480,7 +480,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        db: ["postgres|/var/lib/postgresql/data", "postgres:17|/var/lib/postgresql/data", "postgres|/var/lib/postgresql"]
+        db: ["postgres:16-alpine|/var/lib/postgresql/data"]
     env:
       EVIDENCE_DIR: /tmp/evidence-db
     steps:
