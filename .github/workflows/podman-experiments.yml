@@ -469,3 +469,75 @@ jobs:
           name: evidence-persist-${{ matrix.variant }}
           path: ${{ env.EVIDENCE_DIR }}
           retention-days: 30
+
+  compose-db:
+    # Experiment 8: why the README's PostgreSQL never accepts connections.
+    # Same compose file with Docker; record the db container log, then try
+    # (a) postgres:17 with the README's mount path and (b) latest with the
+    # mount at /var/lib/postgresql.
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        db: ["postgres|/var/lib/postgresql/data", "postgres:17|/var/lib/postgresql/data", "postgres|/var/lib/postgresql"]
+    env:
+      EVIDENCE_DIR: /tmp/evidence-db
+    steps:
+      - name: Write compose file
+        run: |
+          IMG="${{ matrix.db }}"; IMG="${IMG%%|*}"; MNT="${{ matrix.db }}"; MNT="${MNT#*|}"
+          mkdir -p "$EVIDENCE_DIR" /tmp/d && cd /tmp/d
+          printf '%s\n' \
+            'services:' \
+            '  fhir:' \
+            '    container_name: fhir' \
+            '    image: "docker.io/hapiproject/hapi:latest"' \
+            '    ports:' \
+            '      - "8080:8080"' \
+            '    configs:' \
+            '      - source: hapi' \
+            '        target: /app/config/application.yaml' \
+            '    depends_on:' \
+            '      - db' \
+            '  db:' \
+            '    container_name: db' \
+            "    image: docker.io/library/${IMG}" \
+            '    restart: always' \
+            '    environment:' \
+            '      POSTGRES_PASSWORD: admin' \
+            '      POSTGRES_USER: admin' \
+            '      POSTGRES_DB: hapi' \
+            '    volumes:' \
+            "      - ./hapi.postgress.data:${MNT}" \
+            'configs:' \
+            '  hapi:' \
+            '    file: ./hapi.application.yaml' > docker-compose.yml
+          printf '%s\n' 'spring:' '  datasource:' "    url: 'jdbc:postgresql://db:5432/hapi'" '    username: admin' '    password: admin' '    driverClassName: org.postgresql.Driver' '  jpa:' '    properties:' '      hibernate.dialect: ca.uhn.fhir.jpa.model.dialect.HapiFhirPostgresDialect' '      hibernate.search.enabled: false' > hapi.application.yaml
+          cp docker-compose.yml "$EVIDENCE_DIR/"
+          docker compose up -d 2>&1 | tail -3
+
+      - name: Wait, write a Patient, restart HAPI, read it back
+        run: |
+          wait_up() { for i in $(seq 1 90); do curl -fsS http://127.0.0.1:8080/fhir/metadata >/dev/null 2>&1 && return 0; sleep 5; done; return 1; }
+          sleep 20
+          docker ps -a --format '{{.Names}} {{.Image}} {{.Status}}' | tee "$EVIDENCE_DIR/ps.txt"
+          docker logs db > "$EVIDENCE_DIR/db.log" 2>&1 || true
+          docker image inspect $(docker inspect db --format '{{.Image}}') --format '{{json .Config.Env}}' > "$EVIDENCE_DIR/db-image-env.txt" 2>&1 || true
+          wait_up || { echo "HAPI not up" | tee "$EVIDENCE_DIR/result.txt"; docker logs db > "$EVIDENCE_DIR/db.log" 2>&1; exit 1; }
+          docker logs fhir 2>&1 | grep -E "Database JDBC URL|Database dialect" | head -2 | tee "$EVIDENCE_DIR/db-used.txt"
+          curl -fsS -X PUT -H 'Content-Type: application/fhir+json' -d '{"resourceType":"Patient","id":"persist-check","name":[{"family":"Synthetic"}]}' http://127.0.0.1:8080/fhir/Patient/persist-check -o /dev/null -w 'PUT %{http_code}\n' | tee "$EVIDENCE_DIR/result.txt"
+          docker restart fhir >/dev/null; sleep 5
+          wait_up || { echo "not up after restart" | tee -a "$EVIDENCE_DIR/result.txt"; exit 1; }
+          curl -sS http://127.0.0.1:8080/fhir/Patient/persist-check -o /dev/null -w 'GET after restart %{http_code}\n' | tee -a "$EVIDENCE_DIR/result.txt"
+
+      - name: Name for artifact
+        if: always()
+        run: echo "ART=$(echo '${{ matrix.db }}' | tr -c 'a-zA-Z0-9' '-')" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: evidence-db-${{ env.ART }}
+          path: ${{ env.EVIDENCE_DIR }}
+          retention-days: 30
