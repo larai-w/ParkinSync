@@ -22,6 +22,7 @@ env:
 
 jobs:
   ubi:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -84,6 +85,7 @@ jobs:
           retention-days: 30
 
   healthcheck:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -140,5 +142,45 @@ jobs:
         if: always()
         with:
           name: evidence-health
+          path: ${{ env.EVIDENCE_DIR }}
+          retention-days: 30
+
+  health-why:
+    # 11c: why does the shipped HealthCheck report unhealthy while FHIR works?
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - docker.io/hapiproject/hapi:v8.10.0-2@sha256:c5e53fb34bf39958c336837795f504673103f212e179ced14c8f7b96b585a182
+          - docker.io/hapiproject/hapi:latest
+    env:
+      EVIDENCE_DIR: /tmp/evidence-health-why
+    steps:
+      - name: Probe
+        run: |
+          mkdir -p "$EVIDENCE_DIR"; out="$EVIDENCE_DIR/probe.txt"
+          podman run -d --name h -p 127.0.0.1:8080:8080 "${{ matrix.image }}"
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:8080/fhir/metadata -o /dev/null 2>&1 && break; sleep 5; done
+          podman image inspect "${{ matrix.image }}" --format '{{index .Config.Labels "org.opencontainers.image.version"}} {{.Created}}' >> "$out" 2>&1 || true
+          echo "--- /fhir/metadata" >> "$out"; curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/fhir/metadata >> "$out"
+          for path in /actuator/health /actuator /health; do
+            echo "--- $path" >> "$out"; curl -s -i "http://127.0.0.1:8080$path" | head -12 >> "$out"; echo >> "$out"
+          done
+          echo "--- HealthCheck inside the container" >> "$out"
+          podman exec h java -cp /app HealthCheck >> "$out" 2>&1; echo "exit=$?" >> "$out"
+          podman exec h sh -c 'true' >> "$out" 2>&1 || echo "(no shell in image)" >> "$out"
+          podman logs h 2>&1 | grep -i -E "actuator|management|Exposing|health" | head -10 >> "$out" || true
+          cat "$out"
+
+      - name: Artifact name
+        if: always()
+        run: echo "ART=$(echo '${{ matrix.image }}' | sed 's/@.*//; s/[^a-zA-Z0-9]/-/g')" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: evidence-health-why-${{ env.ART }}
           path: ${{ env.EVIDENCE_DIR }}
           retention-days: 30
