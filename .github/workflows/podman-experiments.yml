@@ -378,6 +378,8 @@ jobs:
           retention-days: 30
 
   compose-persistence:
+    # Finished experiment; these cases fail on purpose. Run by hand only.
+    if: github.event_name == 'workflow_dispatch'
     # Experiment 7: does data survive a HAPI restart? Docker Compose with the
     # README's configs: vs podman-compose with configs: (ignored, see #6) vs
     # podman-compose with a bind mount of the same file.
@@ -471,6 +473,8 @@ jobs:
           retention-days: 30
 
   compose-db:
+    # Finished experiment; these cases fail on purpose. Run by hand only.
+    if: github.event_name == 'workflow_dispatch'
     # Experiment 8: why the README's PostgreSQL never accepts connections.
     # Same compose file with Docker; record the db container log, then try
     # (a) postgres:17 with the README's mount path and (b) latest with the
