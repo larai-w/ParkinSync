@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [install-only, install-and-validate-requests]
+        mode: [install-only, allow-draft]
     env:
       EVIDENCE_DIR: /tmp/evidence-nzbase
     steps:
@@ -36,8 +36,8 @@ jobs:
         run: |
           mkdir -p "$EVIDENCE_DIR"
           EXTRA=""
-          if [ "${{ matrix.mode }}" = install-and-validate-requests ]; then
-            EXTRA="-e hapi.fhir.validation.requests_enabled=true"
+          if [ "${{ matrix.mode }}" = allow-draft ]; then
+            EXTRA="-e hapi.fhir.validate_resource_status_for_package_upload=false"
           fi
           podman run -d --name hapi -p 127.0.0.1:8080:8080 \
             -e hapi.fhir.implementationguides.nzbase.name=fhir.org.nz.ig.base \
@@ -53,7 +53,8 @@ jobs:
         run: |
           set +e
           out="$EVIDENCE_DIR/installed.txt"
-          for sd in NzPatient NzMedicationStatement; do
+          podman logs hapi 2>&1 | grep -c "Skipping installation" | sed 's/^/skipped resources: /' >> "$out"
+          for sd in NzPatient NzMedicationStatement NzPractitioner NzOrganization; do
             curl -s "http://127.0.0.1:8080/fhir/StructureDefinition?url=http://hl7.org.nz/fhir/StructureDefinition/$sd&_summary=count" \
               | python3 -c "import sys,json; print('$sd StructureDefinitions:', json.load(sys.stdin).get('total'))" >> "$out"
           done
