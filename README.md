@@ -277,7 +277,7 @@ Interpret these as software regression checks:
   helpers; their `syntheticOnly` flag does not authenticate external input.
 - `PASS` means the commands and regression tests succeeded. Negative-control
   performance has no pass threshold; subgroup reports are fixture partitions,
-  not fairness evidence. This runner is invoked manually, not by the current CI.
+  not fairness evidence. The `synthetic-p4` CI job runs this same command.
 
 ### Application and FHIR development
 
