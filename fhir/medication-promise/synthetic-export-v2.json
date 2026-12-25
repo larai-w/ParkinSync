@@ -1,0 +1,267 @@
+{
+  "classification": "synthetic",
+  "schema_version": "parkinsync-medication-promise-demo-v1",
+  "source_app_commit": "d1d6ae3df14d6e3aa3835e739091e1ab8a65ab44",
+  "patient": {
+    "id": "synthetic-patient-001",
+    "identifier": "SYNTHETIC-DEMO-001"
+  },
+  "export": {
+    "schemaVersion": "medication-promise-export/v2",
+    "exportedAt": "2035-01-17T00:00:00.000Z",
+    "timezone": "Asia/Tokyo",
+    "purpose": "personal_review",
+    "recordCount": 7,
+    "records": [
+      {
+        "schemaVersion": "care-event/v1",
+        "eventId": "mp-6e9133da31425b56a66d1f890e93ef82",
+        "eventType": "medication_taken",
+        "source": "medication-promise",
+        "patientId": "self",
+        "careTeamId": "household",
+        "occurredAt": "2035-01-15T08:00:00+09:00",
+        "recordedAt": "2035-01-14T23:20:00.000Z",
+        "localDate": "2035-01-15",
+        "payload": {
+          "timing": "朝",
+          "scheduledTime": "08:00",
+          "scheduledTimeStatus": "recorded_snapshot",
+          "scheduledTimeProvenance": {
+            "settingsUpdatedAt": "2035-01-01T00:00:00.000Z",
+            "capturedAt": "2035-01-14T23:20:00.000Z"
+          },
+          "actualTime": "08:00",
+          "inputSource": "manual"
+        },
+        "missingness": "observed",
+        "provenance": {
+          "source": "medication-promise",
+          "sourceRecordId": "mp-6e9133da31425b56a66d1f890e93ef82",
+          "recordedAt": "2035-01-14T23:20:00.000Z",
+          "exportedAt": "2035-01-17T00:00:00.000Z",
+          "transformVersion": "medication-promise-export/v2"
+        },
+        "consentScope": "personal_review",
+        "exportVersion": "medication-promise-export/v2",
+        "correction": {
+          "status": "original"
+        }
+      },
+      {
+        "schemaVersion": "care-event/v1",
+        "eventId": "mp-c7025f68de71ce3da6ebe90576d38ba0",
+        "eventType": "medication_taken",
+        "source": "medication-promise",
+        "patientId": "self",
+        "careTeamId": "household",
+        "occurredAt": "2035-01-15T12:25:00+09:00",
+        "recordedAt": "2035-01-15T03:26:00.000Z",
+        "localDate": "2035-01-15",
+        "payload": {
+          "timing": "昼",
+          "scheduledTime": "12:00",
+          "scheduledTimeStatus": "recorded_snapshot",
+          "scheduledTimeProvenance": {
+            "settingsUpdatedAt": "2035-01-01T00:00:00.000Z",
+            "capturedAt": "2035-01-15T03:26:00.000Z"
+          },
+          "actualTime": "12:25",
+          "inputSource": "manual",
+          "medicationRef": "med-synthetic-a",
+          "notes": "合成データのメモ"
+        },
+        "missingness": "observed",
+        "provenance": {
+          "source": "medication-promise",
+          "sourceRecordId": "mp-c7025f68de71ce3da6ebe90576d38ba0",
+          "recordedAt": "2035-01-15T03:26:00.000Z",
+          "exportedAt": "2035-01-17T00:00:00.000Z",
+          "transformVersion": "medication-promise-export/v2"
+        },
+        "consentScope": "personal_review",
+        "exportVersion": "medication-promise-export/v2",
+        "correction": {
+          "status": "original"
+        }
+      },
+      {
+        "schemaVersion": "care-event/v1",
+        "eventId": "mp-f325e4476de1598a060063c270a3b138",
+        "eventType": "medication_taken",
+        "source": "medication-promise",
+        "patientId": "self",
+        "careTeamId": "household",
+        "occurredAt": "2035-01-15T18:40:00+09:00",
+        "recordedAt": "2035-01-15T09:40:10.000Z",
+        "localDate": "2035-01-15",
+        "payload": {
+          "timing": "晩",
+          "scheduledTime": null,
+          "scheduledTimeStatus": "unknown",
+          "actualTime": "18:40",
+          "inputSource": "alexa"
+        },
+        "missingness": "observed",
+        "provenance": {
+          "source": "medication-promise",
+          "sourceRecordId": "mp-f325e4476de1598a060063c270a3b138",
+          "recordedAt": "2035-01-15T09:40:10.000Z",
+          "exportedAt": "2035-01-17T00:00:00.000Z",
+          "transformVersion": "medication-promise-export/v2"
+        },
+        "consentScope": "personal_review",
+        "exportVersion": "medication-promise-export/v2",
+        "correction": {
+          "status": "original"
+        }
+      },
+      {
+        "schemaVersion": "care-event/v1",
+        "eventId": "mp-d447c0b79bc1df180efca8000dc6560e",
+        "eventType": "medication_taken",
+        "source": "medication-promise",
+        "patientId": "self",
+        "careTeamId": "household",
+        "occurredAt": "2035-01-16T08:00:00+09:00",
+        "recordedAt": "2035-01-15T22:50:00.000Z",
+        "localDate": "2035-01-16",
+        "payload": {
+          "timing": "朝",
+          "scheduledTime": null,
+          "scheduledTimeStatus": "unknown",
+          "actualTime": "08:00",
+          "inputSource": "manual"
+        },
+        "missingness": "observed",
+        "provenance": {
+          "source": "medication-promise",
+          "sourceRecordId": "mp-d447c0b79bc1df180efca8000dc6560e",
+          "recordedAt": "2035-01-15T22:50:00.000Z",
+          "exportedAt": "2035-01-17T00:00:00.000Z",
+          "transformVersion": "medication-promise-export/v2"
+        },
+        "consentScope": "personal_review",
+        "exportVersion": "medication-promise-export/v2",
+        "correction": {
+          "status": "original"
+        }
+      },
+      {
+        "schemaVersion": "care-event/v1",
+        "eventId": "mp-e18276bafcc9731c405c00be1245f704",
+        "eventType": "medication_taken",
+        "source": "medication-promise",
+        "patientId": "self",
+        "careTeamId": "household",
+        "occurredAt": "2035-01-16T12:10:00+09:00",
+        "recordedAt": "2035-01-16T03:05:00.000Z",
+        "localDate": "2035-01-16",
+        "payload": {
+          "timing": "昼",
+          "scheduledTime": null,
+          "scheduledTimeStatus": "unknown",
+          "actualTime": "12:10",
+          "inputSource": "manual"
+        },
+        "missingness": "observed",
+        "provenance": {
+          "source": "medication-promise",
+          "sourceRecordId": "mp-e18276bafcc9731c405c00be1245f704",
+          "recordedAt": "2035-01-16T03:05:00.000Z",
+          "exportedAt": "2035-01-17T00:00:00.000Z",
+          "transformVersion": "medication-promise-export/v2"
+        },
+        "consentScope": "personal_review",
+        "exportVersion": "medication-promise-export/v2",
+        "correction": {
+          "status": "corrected"
+        }
+      },
+      {
+        "schemaVersion": "care-event/v1",
+        "eventId": "mp-08d4e8888149b12254727d6faebb75db",
+        "eventType": "medication_taken",
+        "source": "medication-promise",
+        "patientId": "self",
+        "careTeamId": "household",
+        "occurredAt": "2035-01-16T20:00:00+09:00",
+        "recordedAt": "2035-01-16T11:01:00.000Z",
+        "localDate": "2035-01-16",
+        "payload": {
+          "timing": "夜8時",
+          "scheduledTime": "20:00",
+          "scheduledTimeStatus": "recorded_snapshot",
+          "scheduledTimeProvenance": {
+            "settingsUpdatedAt": "2035-01-01T00:00:00.000Z",
+            "capturedAt": "2035-01-16T11:01:00.000Z"
+          },
+          "actualTime": "20:00",
+          "inputSource": "manual"
+        },
+        "missingness": "observed",
+        "provenance": {
+          "source": "medication-promise",
+          "sourceRecordId": "mp-08d4e8888149b12254727d6faebb75db",
+          "recordedAt": "2035-01-16T11:01:00.000Z",
+          "exportedAt": "2035-01-17T00:00:00.000Z",
+          "transformVersion": "medication-promise-export/v2"
+        },
+        "consentScope": "personal_review",
+        "exportVersion": "medication-promise-export/v2",
+        "correction": {
+          "status": "original"
+        }
+      },
+      {
+        "schemaVersion": "care-event/v1",
+        "eventId": "mp-9293f1638e60197c811c9763aeb0858d",
+        "eventType": "medication_taken",
+        "source": "medication-promise",
+        "patientId": "self",
+        "careTeamId": "household",
+        "occurredAt": "2035-01-16T20:15:00+09:00",
+        "recordedAt": "2035-01-16T11:16:00.000Z",
+        "localDate": "2035-01-16",
+        "payload": {
+          "timing": "夜8時",
+          "scheduledTime": "20:00",
+          "scheduledTimeStatus": "recorded_snapshot",
+          "scheduledTimeProvenance": {
+            "settingsUpdatedAt": "2035-01-01T00:00:00.000Z",
+            "capturedAt": "2035-01-16T11:16:00.000Z"
+          },
+          "actualTime": "20:15",
+          "inputSource": "manual"
+        },
+        "missingness": "observed",
+        "provenance": {
+          "source": "medication-promise",
+          "sourceRecordId": "mp-9293f1638e60197c811c9763aeb0858d",
+          "recordedAt": "2035-01-16T11:16:00.000Z",
+          "exportedAt": "2035-01-17T00:00:00.000Z",
+          "transformVersion": "medication-promise-export/v2"
+        },
+        "consentScope": "personal_review",
+        "exportVersion": "medication-promise-export/v2",
+        "correction": {
+          "status": "original"
+        }
+      }
+    ],
+    "dailyConditions": [
+      {
+        "date": "2035-01-15",
+        "score": 3,
+        "observedAt": "2035-01-15T12:00:00.000Z",
+        "recordedAt": "2035-01-15T12:00:00.000Z"
+      }
+    ],
+    "limitations": [
+      "記録は実際の服薬を医学的に証明するものではありません。",
+      "記録がない時間帯を未服薬として補完していません。",
+      "予定時刻は保存された設定の写しがある場合だけ出力します。不明な予定を既定値や現在の設定で補完していません。",
+      "保存された予定は通知の配信や処方内容を証明せず、予定の全変更履歴でもありません。"
+    ]
+  }
+}

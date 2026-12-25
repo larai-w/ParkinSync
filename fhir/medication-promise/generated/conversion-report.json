@@ -1,0 +1,70 @@
+{
+  "bundle_file": "bundle-synthetic-medication-promise-collection.json",
+  "classification": "synthetic",
+  "converted": [
+    {
+      "event_id": "mp-6e9133da31425b56a66d1f890e93ef82",
+      "left_out": [],
+      "resource": "MedicationStatement/synthetic-mp-6e9133da31425b56a66d1f890e93ef82",
+      "stored_time": "08:00",
+      "stored_time_check": "equals-schedule"
+    },
+    {
+      "event_id": "mp-c7025f68de71ce3da6ebe90576d38ba0",
+      "left_out": [
+        "medicationRef",
+        "notes"
+      ],
+      "resource": "MedicationStatement/synthetic-mp-c7025f68de71ce3da6ebe90576d38ba0",
+      "stored_time": "12:25",
+      "stored_time_check": "differs-from-schedule"
+    },
+    {
+      "event_id": "mp-f325e4476de1598a060063c270a3b138",
+      "left_out": [],
+      "resource": "MedicationStatement/synthetic-mp-f325e4476de1598a060063c270a3b138",
+      "stored_time": "18:40",
+      "stored_time_check": "schedule-unknown"
+    },
+    {
+      "event_id": "mp-d447c0b79bc1df180efca8000dc6560e",
+      "left_out": [],
+      "resource": "MedicationStatement/synthetic-mp-d447c0b79bc1df180efca8000dc6560e",
+      "stored_time": "08:00",
+      "stored_time_check": "later-than-first-save"
+    },
+    {
+      "event_id": "mp-e18276bafcc9731c405c00be1245f704",
+      "left_out": [
+        "recordedAt"
+      ],
+      "resource": "MedicationStatement/synthetic-mp-e18276bafcc9731c405c00be1245f704",
+      "stored_time": "12:10",
+      "stored_time_check": "later-than-first-save"
+    }
+  ],
+  "counts": {
+    "daily_conditions_not_mapped": 1,
+    "source_records": 7,
+    "statements": 5,
+    "withheld": 2
+  },
+  "never_in_source": [
+    "how the stored clock time was obtained (button preset, typed, or spoken)",
+    "who made the entry",
+    "medication name and dose",
+    "doses that were not taken, and slots without a record"
+  ],
+  "source_app_commit": "d1d6ae3df14d6e3aa3835e739091e1ab8a65ab44",
+  "source_contract": "medication-promise-export/v2",
+  "withheld": [
+    {
+      "event_id": "mp-08d4e8888149b12254727d6faebb75db",
+      "reason": "same-day-and-slot-recorded-more-than-once"
+    },
+    {
+      "event_id": "mp-9293f1638e60197c811c9763aeb0858d",
+      "reason": "same-day-and-slot-recorded-more-than-once"
+    }
+  ]
+}
