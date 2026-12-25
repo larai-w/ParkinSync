@@ -22,6 +22,9 @@ names = [*manifest["resource_files"], manifest["bundle_file"]]
 files = [str(root / "fhir/generated" / name) for name in names]
 weekly_manifest = json.loads((root / "fhir/weekly/generated/manifest.json").read_text())
 files.append(str(root / "fhir/weekly/generated" / weekly_manifest["bundle_file"]))
+promise_dir = root / "fhir/medication-promise/generated"
+promise_report = json.loads((promise_dir / "conversion-report.json").read_text())
+files.append(str(promise_dir / promise_report["bundle_file"]))
 print(" ".join(files))
 ')
 

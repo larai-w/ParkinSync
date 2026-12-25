@@ -6,13 +6,24 @@ on:
   pull_request_target:
     types: [opened, reopened]
 
+permissions:
+  contents: read
+
 jobs:
   add-to-project:
     if: ${{ vars.PARKINSYNC_PROJECT_URL != '' }}
     runs-on: ubuntu-latest
+    env:
+      PROJECTS_TOKEN: ${{ secrets.PROJECTS_TOKEN }}
     steps:
+      # Skip while PROJECTS_TOKEN is unset, and never fail the run on an expired
+      # token (Bad credentials): the board is a convenience, not a gate.
+      # Same action pin as medication-promise-app, which still starts; the older
+      # pin here ended in startup_failure from 2026-12-08.
       - name: Add issue or pull request to project
-        uses: actions/add-to-project@5afcf98fcd03f1c2f92c3c83f58ae24323cc57fd # v2
+        if: env.PROJECTS_TOKEN != ''
+        continue-on-error: true
+        uses: actions/add-to-project@f2c1f1fa649a891be84948ea89b5dfba1526ef05 # v2
         with:
           project-url: ${{ vars.PARKINSYNC_PROJECT_URL }}
           github-token: ${{ secrets.PROJECTS_TOKEN }}

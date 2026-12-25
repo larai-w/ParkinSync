@@ -48,7 +48,7 @@ synthetic_normalized_record.json
 | `medications[].name` | `MedicationStatement.medicationCodeableConcept.text` | Text only; no RxNorm code is invented |
 | `medications[].taken` | `MedicationStatement.status` | `true` -> `completed`; `false` -> `not-taken` |
 | `medications[].dose` | `MedicationStatement.dosage.doseAndRate.doseQuantity` | Explicit value and UCUM unit from input |
-| `recorded_date` + `scheduled_time` + `timezone` | `effectiveDateTime`, `dateAsserted`, `dosage.timing.event` | ISO 8601 timestamp with UTC offset |
+| `recorded_date` + `scheduled_time` + `timezone` | `effectiveDateTime`, `dateAsserted`, `dosage.timing.event` | ISO 8601 timestamp with UTC offset. Known limitation: only `dosage.timing.event` is supported by a scheduled time; see the [time-semantics card](cards/time-semantics-card.md) |
 | `observations[kind=body-temperature]` | `Observation` | LOINC `8310-5`; UCUM `Cel` |
 | `observations[kind=heart-rate]` | `Observation` | LOINC `8867-4`; UCUM `/min` |
 | `care_plan.*` | `CarePlan` status, intent, title, description, period, activity | Explicit synthetic plan fields; no diagnosis or treatment recommendation |
@@ -140,3 +140,7 @@ The [JP Core profile-validation track](jpcore/README.md) applies the same shared
 Patient and VitalSigns Observation, adding the JP Core-required vital-signs category while retaining
 the standard FHIR category. It leaves MedicationStatement at base R4 because the written JP Core
 guidance requires Japanese medication coding that the source does not contain.
+
+The [Medication Promise adapter](medication-promise/README.md) converts a synthetic v2 export from the
+medication-recording app into MedicationStatements. The app's stored clock time may be a button preset,
+so the adapter states only the day as effective and reports everything it leaves out.
