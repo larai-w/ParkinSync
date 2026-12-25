@@ -1,0 +1,319 @@
+{
+  "entry": [
+    {
+      "fullUrl": "urn:uuid:7ebbc0a5-6e19-5d3d-adb3-821c3e86548b",
+      "resource": {
+        "active": true,
+        "id": "synthetic-patient-001",
+        "identifier": [
+          {
+            "system": "https://veai.jp/fhir/synthetic-patient",
+            "use": "temp",
+            "value": "SYNTHETIC-DEMO-001"
+          }
+        ],
+        "meta": {
+          "tag": [
+            {
+              "code": "synthetic",
+              "display": "Synthetic data",
+              "system": "https://veai.jp/fhir/CodeSystem/data-classification"
+            }
+          ]
+        },
+        "resourceType": "Patient"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:74c54583-e26d-5d4d-ba0b-ac69a08aecae",
+      "resource": {
+        "dateAsserted": "2035-01-14T23:20:00+00:00",
+        "dosage": [
+          {
+            "text": "Reminder slot \u671d; scheduled 08:00 (saved reminder setting)",
+            "timing": {
+              "event": [
+                "2035-01-15T08:00:00+09:00"
+              ]
+            }
+          }
+        ],
+        "effectiveDateTime": "2035-01-15",
+        "id": "synthetic-mp-6e9133da31425b56a66d1f890e93ef82",
+        "identifier": [
+          {
+            "system": "https://veai.jp/fhir/medication-promise-event",
+            "value": "mp-6e9133da31425b56a66d1f890e93ef82"
+          }
+        ],
+        "medicationCodeableConcept": {
+          "coding": [
+            {
+              "code": "unknown",
+              "display": "Unknown",
+              "system": "http://terminology.hl7.org/CodeSystem/data-absent-reason"
+            }
+          ],
+          "text": "Medication not identified in the source record"
+        },
+        "meta": {
+          "source": "https://veai.jp/schemas/medication-promise-export/v2.json",
+          "tag": [
+            {
+              "code": "synthetic",
+              "display": "Synthetic data",
+              "system": "https://veai.jp/fhir/CodeSystem/data-classification"
+            },
+            {
+              "code": "personal-review",
+              "display": "Personal review only",
+              "system": "https://veai.jp/fhir/CodeSystem/use-scope"
+            }
+          ]
+        },
+        "note": [
+          {
+            "text": "Clock time stored by the app: 08:00 Asia/Tokyo, entered by app screen. The export does not say whether this is the time of intake, a button preset, or the time of speaking, so only the day is stated as effective. Intake was not independently confirmed."
+          }
+        ],
+        "resourceType": "MedicationStatement",
+        "status": "completed",
+        "subject": {
+          "reference": "urn:uuid:7ebbc0a5-6e19-5d3d-adb3-821c3e86548b"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:06b8c0df-45fc-5765-b037-697877529b5e",
+      "resource": {
+        "dateAsserted": "2035-01-15T03:26:00+00:00",
+        "dosage": [
+          {
+            "text": "Reminder slot \u663c; scheduled 12:00 (saved reminder setting)",
+            "timing": {
+              "event": [
+                "2035-01-15T12:00:00+09:00"
+              ]
+            }
+          }
+        ],
+        "effectiveDateTime": "2035-01-15",
+        "id": "synthetic-mp-c7025f68de71ce3da6ebe90576d38ba0",
+        "identifier": [
+          {
+            "system": "https://veai.jp/fhir/medication-promise-event",
+            "value": "mp-c7025f68de71ce3da6ebe90576d38ba0"
+          }
+        ],
+        "medicationCodeableConcept": {
+          "coding": [
+            {
+              "code": "unknown",
+              "display": "Unknown",
+              "system": "http://terminology.hl7.org/CodeSystem/data-absent-reason"
+            }
+          ],
+          "text": "Medication not identified in the source record"
+        },
+        "meta": {
+          "source": "https://veai.jp/schemas/medication-promise-export/v2.json",
+          "tag": [
+            {
+              "code": "synthetic",
+              "display": "Synthetic data",
+              "system": "https://veai.jp/fhir/CodeSystem/data-classification"
+            },
+            {
+              "code": "personal-review",
+              "display": "Personal review only",
+              "system": "https://veai.jp/fhir/CodeSystem/use-scope"
+            }
+          ]
+        },
+        "note": [
+          {
+            "text": "Clock time stored by the app: 12:25 Asia/Tokyo, entered by app screen. The export does not say whether this is the time of intake, a button preset, or the time of speaking, so only the day is stated as effective. Intake was not independently confirmed."
+          }
+        ],
+        "resourceType": "MedicationStatement",
+        "status": "completed",
+        "subject": {
+          "reference": "urn:uuid:7ebbc0a5-6e19-5d3d-adb3-821c3e86548b"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:2de4da0b-72af-509e-be9d-297e05c21cfd",
+      "resource": {
+        "dateAsserted": "2035-01-15T09:40:10+00:00",
+        "dosage": [
+          {
+            "text": "Reminder slot \u6669; scheduled time unknown"
+          }
+        ],
+        "effectiveDateTime": "2035-01-15",
+        "id": "synthetic-mp-f325e4476de1598a060063c270a3b138",
+        "identifier": [
+          {
+            "system": "https://veai.jp/fhir/medication-promise-event",
+            "value": "mp-f325e4476de1598a060063c270a3b138"
+          }
+        ],
+        "medicationCodeableConcept": {
+          "coding": [
+            {
+              "code": "unknown",
+              "display": "Unknown",
+              "system": "http://terminology.hl7.org/CodeSystem/data-absent-reason"
+            }
+          ],
+          "text": "Medication not identified in the source record"
+        },
+        "meta": {
+          "source": "https://veai.jp/schemas/medication-promise-export/v2.json",
+          "tag": [
+            {
+              "code": "synthetic",
+              "display": "Synthetic data",
+              "system": "https://veai.jp/fhir/CodeSystem/data-classification"
+            },
+            {
+              "code": "personal-review",
+              "display": "Personal review only",
+              "system": "https://veai.jp/fhir/CodeSystem/use-scope"
+            }
+          ]
+        },
+        "note": [
+          {
+            "text": "Clock time stored by the app: 18:40 Asia/Tokyo, entered by voice. The export does not say whether this is the time of intake, a button preset, or the time of speaking, so only the day is stated as effective. Intake was not independently confirmed."
+          }
+        ],
+        "resourceType": "MedicationStatement",
+        "status": "completed",
+        "subject": {
+          "reference": "urn:uuid:7ebbc0a5-6e19-5d3d-adb3-821c3e86548b"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:3f896290-42a3-51d7-8174-7a82b07b8591",
+      "resource": {
+        "dateAsserted": "2035-01-15T22:50:00+00:00",
+        "dosage": [
+          {
+            "text": "Reminder slot \u671d; scheduled time unknown"
+          }
+        ],
+        "effectiveDateTime": "2035-01-16",
+        "id": "synthetic-mp-d447c0b79bc1df180efca8000dc6560e",
+        "identifier": [
+          {
+            "system": "https://veai.jp/fhir/medication-promise-event",
+            "value": "mp-d447c0b79bc1df180efca8000dc6560e"
+          }
+        ],
+        "medicationCodeableConcept": {
+          "coding": [
+            {
+              "code": "unknown",
+              "display": "Unknown",
+              "system": "http://terminology.hl7.org/CodeSystem/data-absent-reason"
+            }
+          ],
+          "text": "Medication not identified in the source record"
+        },
+        "meta": {
+          "source": "https://veai.jp/schemas/medication-promise-export/v2.json",
+          "tag": [
+            {
+              "code": "synthetic",
+              "display": "Synthetic data",
+              "system": "https://veai.jp/fhir/CodeSystem/data-classification"
+            },
+            {
+              "code": "personal-review",
+              "display": "Personal review only",
+              "system": "https://veai.jp/fhir/CodeSystem/use-scope"
+            }
+          ]
+        },
+        "note": [
+          {
+            "text": "Clock time stored by the app: 08:00 Asia/Tokyo, entered by app screen. The export does not say whether this is the time of intake, a button preset, or the time of speaking, so only the day is stated as effective. Intake was not independently confirmed."
+          }
+        ],
+        "resourceType": "MedicationStatement",
+        "status": "completed",
+        "subject": {
+          "reference": "urn:uuid:7ebbc0a5-6e19-5d3d-adb3-821c3e86548b"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:f11b5667-5ebe-5a6d-8c63-f2109bb2b30a",
+      "resource": {
+        "dosage": [
+          {
+            "text": "Reminder slot \u663c; scheduled time unknown"
+          }
+        ],
+        "effectiveDateTime": "2035-01-16",
+        "id": "synthetic-mp-e18276bafcc9731c405c00be1245f704",
+        "identifier": [
+          {
+            "system": "https://veai.jp/fhir/medication-promise-event",
+            "value": "mp-e18276bafcc9731c405c00be1245f704"
+          }
+        ],
+        "medicationCodeableConcept": {
+          "coding": [
+            {
+              "code": "unknown",
+              "display": "Unknown",
+              "system": "http://terminology.hl7.org/CodeSystem/data-absent-reason"
+            }
+          ],
+          "text": "Medication not identified in the source record"
+        },
+        "meta": {
+          "source": "https://veai.jp/schemas/medication-promise-export/v2.json",
+          "tag": [
+            {
+              "code": "synthetic",
+              "display": "Synthetic data",
+              "system": "https://veai.jp/fhir/CodeSystem/data-classification"
+            },
+            {
+              "code": "personal-review",
+              "display": "Personal review only",
+              "system": "https://veai.jp/fhir/CodeSystem/use-scope"
+            }
+          ]
+        },
+        "note": [
+          {
+            "text": "Clock time stored by the app: 12:10 Asia/Tokyo, entered by app screen. The export does not say whether this is the time of intake, a button preset, or the time of speaking, so only the day is stated as effective. Intake was not independently confirmed. The entry was changed after it was first saved; the time of the change is not exported."
+          }
+        ],
+        "resourceType": "MedicationStatement",
+        "status": "completed",
+        "subject": {
+          "reference": "urn:uuid:7ebbc0a5-6e19-5d3d-adb3-821c3e86548b"
+        }
+      }
+    }
+  ],
+  "id": "synthetic-medication-promise-collection",
+  "meta": {
+    "tag": [
+      {
+        "code": "synthetic",
+        "display": "Synthetic data",
+        "system": "https://veai.jp/fhir/CodeSystem/data-classification"
+      }
+    ]
+  },
+  "resourceType": "Bundle",
+  "type": "collection"
+}
