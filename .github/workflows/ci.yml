@@ -98,6 +98,9 @@ jobs:
       - name: Check deterministic seven-day FHIR artifacts
         run: python scripts/generate_weekly_fhir.py --check
 
+      - name: Check deterministic Medication Promise FHIR artifacts
+        run: python scripts/generate_medication_promise_fhir.py --check
+
       - name: Check deterministic NZ Base derivative artifacts
         run: python scripts/generate_nzbase_fhir.py --check
 

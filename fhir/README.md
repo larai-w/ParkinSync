@@ -140,3 +140,7 @@ The [JP Core profile-validation track](jpcore/README.md) applies the same shared
 Patient and VitalSigns Observation, adding the JP Core-required vital-signs category while retaining
 the standard FHIR category. It leaves MedicationStatement at base R4 because the written JP Core
 guidance requires Japanese medication coding that the source does not contain.
+
+The [Medication Promise adapter](medication-promise/README.md) converts a synthetic v2 export from the
+medication-recording app into MedicationStatements. The app's stored clock time may be a button preset,
+so the adapter states only the day as effective and reports everything it leaves out.
