@@ -19,7 +19,7 @@ httplib2==0.32.1
 idna==3.20
 jmespath==1.1.0
 numpy==2.5.4
-opentelemetry-api==1.45.2
+opentelemetry-api==1.46.2
 pandas==3.1.1
 proto-plus==1.29.0
 protobuf==7.36.2
